@@ -66,8 +66,8 @@ function stock(){const g={};PR.forEach(r=>(g[r[1]]=g[r[1]]||[]).push(r));
  return prof.concat(pl)}
 function totals(){const b=stock();return{b,kg:b.reduce((s,r)=>s+r.kg,0)}}
 function render(){const{kg}=totals();
- $('#dims').innerHTML=`<span>Largo (base)</span><b>350,0 cm</b><span>Ancho (base)</span><b>150,4 cm</b><span>Altura total</span><b>367,7 cm</b><span>Largo total (con tolva)</span><b>427,2 cm</b><span>Tolva (ancho × largo × alto)</span><b>210 × 270 × 40 cm</b><span>Altura máx. (con barandas)</span><b>381,3 cm</b><span>Ángulos de trabajo</span><b>13° · 26° · 13°</b>`;
- $('#tech').innerHTML=`<span>Material tratado</span><b>Aluvial (oro)</b><span>Capacidad por jornada 10–12 h</span><b>80–150 m³</b><span>Caudal de agua óptimo</span><b>250–350 GPM</b><span></span><b>57–80 m³/h</b><span>Presión de trabajo</span><b>20–40 PSI</b><span>Bomba</span><b>4"</b><span>Carga recomendada</span><b>excavadora 0,8–1,2 m³</b><span>Peso estructura (acero)</span><b>${f1(kg,0)} kg</b>`;
+ $('#dims').innerHTML=`<span>Largo (base)</span><b>350.0 cm</b><span>Ancho (base)</span><b>150.4 cm</b><span>Altura total</span><b>367.7 cm</b><span>Largo total (con tolva)</span><b>427.2 cm</b><span>Tolva (ancho × largo × alto)</span><b>210 × 270 × 40 cm</b><span>Altura máx. (con barandas)</span><b>381.3 cm</b><span>Ángulos de trabajo</span><b>13° · 26° · 13°</b>`;
+ $('#tech').innerHTML=`<span>Material tratado</span><b>Aluvial (oro)</b><span>Capacidad por jornada 10–12 h</span><b>80–150 m³</b><span>Caudal de agua óptimo</span><b>250–350 GPM</b><span></span><b>57–80 m³/h</b><span>Presión de trabajo</span><b>20–40 PSI</b><span>Bomba</span><b>4"</b><span>Carga recomendada</span><b>excavadora 0.8–1.2 m³</b><span>Peso estructura (acero)</span><b>${f1(kg,0)} kg</b>`;
  buildModel()}
 /* ---------- 3D ---------- */
 const cv=$('#cv'),ren=new THREE.WebGLRenderer({antialias:true});cv.prepend(ren.domElement);
