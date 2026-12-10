@@ -37,9 +37,9 @@ h2{font:400 14px 'Montserrat',sans-serif;letter-spacing:.1em;text-transform:uppe
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 const MODE='cliente';
-/* ---------- PIEZAS REALES (medidas del modelo 3D, 350 × 150,4 × 300 cm) ---------- */
+/* ---------- PIEZAS REALES (medidas del modelo 3D, 350 × 150.4 × 300 cm) ---------- */
 const P={L:350,W:150.4,H:300};
-const $=s=>document.querySelector(s),f1=(n,d=1)=>n.toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const $=s=>document.querySelector(s),f1=(n,d=1)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const PR=[ // marca, sección, descripción, largo mm, cantidad, kg/m, barra comercial mm, uso
 ['B1','Viga H 6"×4" (ala 4")','Base longitudinal',3500,2,17.8,6100],['B2','Viga H 6"×4" (ala 4")','Base transversal',1300,2,17.8,6100],
 ['C1','Tubo rect. 100×150×4 mm A500','Columna posterior',2965,2,15.31,6000],
@@ -47,13 +47,13 @@ const PR=[ // marca, sección, descripción, largo mm, cantidad, kg/m, barra com
 ['T1','Tubo redondo Ø4" × 3 mm','Montante tubo de agua',2848,2,8.24,6400],['T2','Tubo redondo Ø4" × 3 mm','Travesaño tubo de agua',1350,1,8.24,6400],['T3','Tubo redondo Ø4" × 3 mm','Tubo ascendente',428,1,8.24,6400],['T4','Tubo redondo Ø4" × 3 mm','Cabezal de agua',550,1,8.24,6400],['T5','Tubo redondo Ø4" × 3 mm','Ramal inclinado 15°',150,2,8.24,6400],
 ['A1','Ángulo 4"×4"×¼" (100×100)','Viga soporte de tolva',2099,2,9.57,6000],['A2','Ángulo 4"×4"×¼" (100×100)','Viga soporte inclinada',1914,2,9.57,6000],['A3','Ángulo 4"×4"×¼" (100×100)','Diagonal de canalón',1843,2,9.57,6000],['A4','Ángulo 4"×4"×¼" (100×100)','Travesaño',1302,5,9.57,6000],['A5','Ángulo 4"×4"×¼" (100×100)','Travesaño corto',1294,2,9.57,6000],
 ['N1','Ángulo 2"×2"×⅛" (50×50)','Rigidizador',1300,1,2.4,6000],['N2','Ángulo 2"×2"×⅛" (50×50)','Rigidizador',1207,4,2.4,6000],
-['E1','Tubo cuad. 25×25×1,8 mm','Montante de escalera',2850,2,1.33,6000],['E2','Tubo cuad. 25×25×1,8 mm','Peldaño de escalera',450,10,1.33,6000],['E3','Tubo cuad. 25×25×1,8 mm','Banco: largo',1000,4,1.33,6000],['E4','Tubo cuad. 25×25×1,8 mm','Banco: ancho',630,2,1.33,6000],['E5','Tubo cuad. 25×25×1,8 mm','Banco: montante/asa',400,6,1.33,6000],['E6','Tubo cuad. 25×25×1,8 mm','Banco: corto',280,2,1.33,6000],
+['E1','Tubo cuad. 25×25×1.8 mm','Montante de escalera',2850,2,1.33,6000],['E2','Tubo cuad. 25×25×1.8 mm','Peldaño de escalera',450,10,1.33,6000],['E3','Tubo cuad. 25×25×1.8 mm','Banco: largo',1000,4,1.33,6000],['E4','Tubo cuad. 25×25×1.8 mm','Banco: ancho',630,2,1.33,6000],['E5','Tubo cuad. 25×25×1.8 mm','Banco: montante/asa',400,6,1.33,6000],['E6','Tubo cuad. 25×25×1.8 mm','Banco: corto',280,2,1.33,6000],
 ['R1','Fierro corrugado Ø14 mm','Barra de parrilla',1600,53,1.21,12000],['R2','Fierro corrugado Ø14 mm','Soporte de parrilla',1008,3,1.21,12000]];
 const PL=[ // marca, espesor mm, descripción, ancho, largo, cant
-['P1',6,'Tolva: fondo',1500,2800,1,.98],['P2',6,'Tolva: lateral',529,2706,2],['P3',6,'Tolva: pared posterior',500,2100,1,.86],['P4',6,'Tolva: esquinero',563,787,2,.5],['P5',6,'Cartela 30×50 (2 por pieza, corte diagonal)',279,575,1],
+['P1',6,'Tolva: fondo',1500,2800,1,.98],['P2',6,'Tolva: lateral',529,2706,2,.89],['P3',6,'Tolva: pared posterior',500,2100,1,.86],['P4',6,'Tolva: esquinero',563,787,2,.5],['P5',6,'Cartela 30×50 (2 por pieza, corte diagonal)',279,575,1,.93],
 ['P6',3,'Parrilla: fondo',1000,1002,1],['P7',3,'Parrilla: cachete',1073,1449,2,.5],['P8',3,'Parrilla: costado',300,1300,2],
 ['P9',1.5,'Canalón: fondo',1000,3500,2],['P10',1.5,'Canalón 2: lateral',151,3534,2],['P11',1.5,'Canalón 1: lateral',155,3495,2]];
-const KG2={1.5:11.78,3:23.55,6:46.3}; // kg/m² (e=1,5 / 3 / 5,9≈6 mm)
+const KG2={1.5:11.78,3:23.55,6:46.3}; // kg/m² (e=1.5 / 3 / 5.9≈6 mm)
 function splitP(p){let[m,t,n,w,l,q]=p,a=1,b=1;if(w>1200){a=Math.ceil(w/1200);w/=a}if(l>2400){b=Math.ceil(l/2400);l/=b}return{m,t,n,w:Math.round(w),l:Math.round(l),q:q*a*b}}
 function barPack(rows){const bl=rows[0][6],pc=[];for(const r of rows)for(let i=0;i<r[4];i++)pc.push({m:r[0],l:r[3]});pc.sort((a,b)=>b.l-a.l);const bars=[];
  for(const p of pc){let b=bars.find(b=>b.used+p.l+3<=bl);if(!b){b={bl,used:0,items:[]};bars.push(b)}b.items.push(p);b.used+=p.l+3}return bars}
@@ -62,7 +62,7 @@ function platePack(t){const arr=[];PL.filter(p=>p[1]==t).map(splitP).forEach(p=>
   if(!ok)sh.push({rows:[{h:p.l,x:p.w,items:[[0,p]]}]})}return sh}
 function stock(){const g={};PR.forEach(r=>(g[r[1]]=g[r[1]]||[]).push(r));
  const prof=Object.entries(g).map(([sec,rows])=>{const m=rows.reduce((s,r)=>s+r[3]*r[4],0)/1000,bars=barPack(rows);return{n:sec,rows,bars,q0:m,u:'m',kg:m*rows[0][5],buy:bars.length,unit:'barras de '+f1(rows[0][6]/1000,1)+' m'}});
- const pl=[1.5,3,6].map(t=>{const a=PL.filter(p=>p[1]==t).reduce((s,p)=>s+p[3]*p[4]*p[5]*(p[6]||1),0)/1e6,sh=platePack(t);return{n:'Plancha LAC e='+(t==6?'6 (5,9)':f1(t,t%1?1:0))+' mm',t,sh,q0:a,u:'m²',kg:a*KG2[t],buy:sh.length,unit:'planchas 1,2×2,4 m'}});
+ const pl=[1.5,3,6].map(t=>{const a=PL.filter(p=>p[1]==t).reduce((s,p)=>s+p[3]*p[4]*p[5]*(p[6]||1),0)/1e6,sh=platePack(t);return{n:'Plancha LAC e='+(t==6?'6 (5.9)':f1(t,t%1?1:0))+' mm',t,sh,q0:a,u:'m²',kg:a*KG2[t],buy:sh.length,unit:'planchas 1.2×2.4 m'}});
  return prof.concat(pl)}
 function totals(){const b=stock();return{b,kg:b.reduce((s,r)=>s+r.kg,0)}}
 function render(){const{kg}=totals();
