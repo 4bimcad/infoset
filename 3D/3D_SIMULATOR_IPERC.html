@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFOSET · Simulador 3D · IPERC - Evaluación y Control de Riesgos Laborales</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1d2733;background:#eef1f5;overflow:hidden}
+#top{background:#0f2a4a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#top b.logo{font-size:20px;letter-spacing:2px}#top .c{flex:1;min-width:200px}#top .c small{display:block;opacity:.75}
+#pg{width:220px}#pg div{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}#pg i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .4s}
+#app{flex:1;display:flex;min-height:0}
+#steps{width:270px;background:#fff;border-right:1px solid #d5dbe3;padding:12px;overflow:auto}
+#steps h3,#info h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5b6b7d}
+#steps ol{margin:0;padding-left:20px;font-size:13px}#steps li{margin:6px 0;color:#7a8794}#steps li.on{color:#0f2a4a;font-weight:600}#steps li.ok{color:#2e7d32;text-decoration:line-through}
+#cv{flex:1;position:relative;min-width:0}#cv canvas{display:block}
+#info{width:340px;background:#fff;border-left:1px solid #d5dbe3;padding:14px;overflow:auto}
+#info h2{margin:0 0 6px;font-size:18px;color:#0f2a4a}#info h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;color:#5b6b7d}
+.risk{background:#fff3e0;border-left:4px solid #e65100;padding:8px;margin-top:12px;border-radius:3px;color:#7a2e00}
+.act{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:5px;background:#0f2a4a;color:#fff;font-size:14px;cursor:pointer;text-align:left}.act:hover{background:#1c4a7d}
+#bot{background:#fff;border-top:1px solid #d5dbe3;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#5b6b7d}
+#bot .t{flex:1;min-width:220px}#bot button{padding:7px 12px;border:1px solid #0f2a4a;background:#fff;color:#0f2a4a;border-radius:5px;cursor:pointer;font-weight:600}#bot button:hover{background:#0f2a4a;color:#fff}
+#task{font-weight:700;color:#0f2a4a}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:640px;padding:12px 18px;border-radius:6px;color:#fff;font-weight:600;box-shadow:0 4px 16px #0004;display:none;z-index:5}
+#toast.ok{background:#2e7d32}#toast.bad{background:#c62828}#toast.inf{background:#0f2a4a}
+#end{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#end div{background:#fff;padding:28px;border-radius:10px;max-width:440px}
+.nogl{padding:40px;color:#c62828;font-size:16px}
+@media(max-width:900px){#app{flex-direction:column}#steps{display:none}#info{width:auto;max-height:38vh;border-left:0;border-top:1px solid #d5dbe3}#pg{width:100%}}
+</style></head><body>
+<div id="top"><b class="logo">INFOSET</b><div class="c"><b>IPERC - Evaluación y Control de Riesgos Laborales</b><small>Práctica: Elaborar la matriz IPERC de un taller industrial (identificar, evaluar y controlar 7 peligros)</small></div><div id="pg"><small id="pgt">Progreso 0 %</small><div><i id="pgb"></i></div></div></div>
+<div id="app"><div id="steps"><h3>Ciclo IPERC</h3><ol id="sl"></ol></div><div id="cv"></div>
+<div id="info"><h3>Información del objeto</h3><div id="ib"><p>Recorra el taller como evaluador. Haga clic en objetos de la escena para analizarlos. En cada fase deberá aplicar el ciclo IPERC: identificar peligros, clasificarlos, evaluar el riesgo con la matriz y definir el control según la jerarquía.</p></div></div></div>
+<div id="bot"><div class="t"><span id="task"></span><br>Mouse: izq. = rotar · rueda = zoom · der. = mover · doble clic = enfocar objeto</div><button id="rc">RESET CAMERA</button><button id="rs">REINICIAR SIMULACIÓN</button></div>
+<div id="toast"></div><div id="end"><div id="eb"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('cv');
+if(typeof THREE==='undefined'||!THREE.OrbitControls){cv.innerHTML='<div class="nogl">No se pudo cargar Three.js. Verifique su conexión a Internet (CDN jsdelivr) y recargue la página.</div>';return;}
+var renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){cv.innerHTML='<div class="nogl">WebGL no está disponible en este navegador o equipo. Active la aceleración por hardware o use Chrome/Edge/Firefox actualizados.</div>';return;}
+renderer.shadowMap.enabled=true;cv.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0xdde4ec);scene.fog=new THREE.Fog(0xdde4ec,30,55);
+var camera=new THREE.PerspectiveCamera(50,1,.1,100),HOME=new THREE.Vector3(1,8,13),HT=new THREE.Vector3(.5,.8,-1);
+camera.position.copy(HOME);
+var ctl=new THREE.OrbitControls(camera,renderer.domElement);ctl.target.copy(HT);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=1.5;ctl.maxDistance=28;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.75));
+var sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);var sc=sun.shadow.camera;sc.left=-16;sc.right=16;sc.top=11;sc.bottom=-11;scene.add(sun);
+/* ---------- helpers ---------- */
+function M(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r,metalness:m||0});}
+function B(w,h,d,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function C(rt,rb,h,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function G(x,y,z){var g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;}
+function lbl(t,w,h,fg,bg,px){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);var f=Math.min(c.height*.62,px*2);x.font='bold '+f+'px Arial';while(x.measureText(t).width>c.width*.92&&f>8){f-=2;x.font='bold '+f+'px Arial';}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(t,c.width/2,c.height/2+f*.04);var tx=new THREE.CanvasTexture(c);tx.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));}
+function person(torso,hel){var g=new THREE.Group();B(.16,.8,.2,0x2b3a55,-.11,.4,0,g);B(.16,.8,.2,0x2b3a55,.11,.4,0,g);B(.45,.6,.26,torso,0,1.1,0,g);var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(0,1.58,0);g.add(h);if(hel){var hh=new THREE.Mesh(new THREE.SphereGeometry(.18,16,10,0,6.3,0,1.5),M(hel));hh.position.set(0,1.62,0);g.add(hh);}return g;}
+var objs=[];
+function reg(g,d){g.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(g),s=new THREE.Vector3(),c=new THREE.Vector3();b.getSize(s);b.getCenter(c);var h=new THREE.Mesh(new THREE.BoxGeometry(s.x+.3,s.y+.3,s.z+.3),new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c).sub(g.position);g.add(h);d.top=[c.x,b.max.y+.45,c.z];g.userData=d;objs.push(g);return g;}
+/* ---------- datos del curso ---------- */
+var TY={fisico:'Físico',quimico:'Químico',biologico:'Biológico',ergonomico:'Ergonómico',psicosocial:'Psicosocial'};
+var LV={T:['Tolerable','#2e7d32'],M:['Moderado','#f9a825'],I:['Importante','#e65100'],X:['Intolerable','#b71c1c']};
+var CT={elim:'Eliminación',sust:'Sustitución',ing:'Controles de ingeniería',adm:'Controles administrativos',epp:'EPP'},CO=['elim','sust','ing','adm','epp'];
+var MAT={Baja:{Leve:'T',Moderada:'T',Alta:'I'},Media:{Leve:'T',Moderada:'M',Alta:'I'},Alta:{Leve:'M',Moderada:'I',Alta:'X'}};
+var LVACT={T:'riesgo bajo: la actividad puede continuar manteniendo los controles y vigilando.',M:'se requiere planificar medidas preventivas para que no evolucione a un nivel mayor.',I:'exige actuar de inmediato; la actividad puede requerir suspensión hasta controlar el riesgo.',X:'las actividades no deben iniciarse ni continuar hasta reducir el riesgo: acción inmediata.'};
+/* ---------- entorno ---------- */
+B(30,.2,18,0xb9bfc7,0,-.1,0,null,.9);B(30,5,.3,0xeef1f5,0,2.5,-6.2);B(.3,5,18,0xe6eaef,-15,2.5,0);
+var bn=lbl('TALLER INDUSTRIAL · EVALUACIÓN DE RIESGOS (IPERC)',9,.9,'#fff','#0f2a4a',26);bn.position.set(0,4.45,-5.93);scene.add(bn);
+/* matriz de riesgo (cartel) */
+var mxg=G(-11,2.3,-5.93);B(4.2,3,.06,0xffffff,0,0,0,mxg);var mt=lbl('MATRIZ DE RIESGO',3.8,.35,'#fff','#0f2a4a',34);mt.position.set(0,1.2,.04);mxg.add(mt);
+['Leve','Moderada','Alta'].forEach(function(s,j){var l=lbl('Sev. '+s,.95,.22,'#000','#e3f2fd',22);l.position.set(-.45+j*1.0,.85,.04);mxg.add(l);});
+['Alta','Media','Baja'].forEach(function(p,i){var l=lbl('Prob. '+p,.9,.22,'#000','#e3f2fd',22);l.position.set(-1.48,.5-i*.5,.04);mxg.add(l);['Leve','Moderada','Alta'].forEach(function(s,j){var k=MAT[p][s],c=lbl(LV[k][0],.98,.44,k==='M'?'#000':'#fff',LV[k][1],26);c.position.set(-.45+j*1.0+0,.5-i*.5,.04);mxg.add(c);});});
+reg(mxg,{n:'Matriz de evaluación de riesgos',desc:'Cruza la probabilidad de ocurrencia con la severidad de las consecuencias para obtener el nivel de riesgo. Las escalas pueden variar según la organización; la misma debe aplicarse a todos los evaluadores.',use:'Ubique la fila de la probabilidad (Baja, Media, Alta) y la columna de la severidad (Leve, Moderada, Alta); la celda indica el nivel: Tolerable, Moderado, Importante o Intolerable.',risk:'Evaluar la probabilidad o la severidad sin criterios definidos es un error común del IPERC y distorsiona las prioridades.',acts:function(){return[];}});
+/* jerarquía de controles (cartel) */
+var jg=G(-6,2.3,-5.93);B(3.2,3,.06,0xffffff,0,0,0,jg);var jt=lbl('JERARQUÍA DE CONTROLES',2.9,.35,'#fff','#0f2a4a',30);jt.position.set(0,1.2,.04);jg.add(jt);
+['Eliminación','Sustitución','Controles de ingeniería','Controles administrativos','EPP'].forEach(function(t,i){var w=1.1+i*.38,l=lbl(t,w,.42,'#fff',['#1b5e20','#388e3c','#1565c0','#f9a825','#c62828'][i],26);if(i===3)l.material.color.setHex(0xffffff);l.position.set(0,.7-i*.5,.04);jg.add(l);});
+var ja=lbl('MÁS EFECTIVO ▲   ▼ MENOS EFECTIVO',2.8,.2,'#333','#fff',20);ja.position.set(0,-1.35,.04);jg.add(ja);
+reg(jg,{n:'Jerarquía de controles',desc:'Orden de prioridad para controlar riesgos: 1) Eliminación, 2) Sustitución, 3) Controles de ingeniería, 4) Controles administrativos, 5) EPP.',use:'Se aplica de arriba hacia abajo: mientras más alto el control, mayor su efectividad. Se elige el de mayor jerarquía que sea viable para ese peligro.',risk:'Confiar solo en el EPP deja el peligro intacto: protege al trabajador pero no elimina la fuente.',acts:function(){return[];}});
+/* registro IPERC (tablero) */
+var rg=G(7.8,2.4,-5.93);B(6.4,3,.06,0xffffff,0,0,0,rg);var rt=lbl('MATRIZ IPERC · TALLER INDUSTRIAL',6,.35,'#fff','#0f2a4a',32);rt.position.set(0,1.25,.04);rg.add(rt);var rh=lbl('Peligro | Tipo | Nivel de riesgo | Control',6,.24,'#000','#cfd8dc',22);rh.position.set(0,.9,.04);rg.add(rh);
+var rst=lbl('EN ELABORACIÓN',2.2,.26,'#fff','#e65100',26);rst.position.set(0,-1.32,.04);rg.add(rst);var rrows=[];
+for(var i=0;i<7;i++){var rw=lbl('',6,.3,'#000','#fff',22);rw.position.set(0,.6-i*.3,.04);rw.visible=false;rg.add(rw);rrows.push(rw);}
+var finalReview=null;
+reg(rg,{n:'Matriz IPERC (registro)',desc:'Documento donde se registra cada actividad/peligro, su riesgo, nivel, medidas de control, responsable y plazo. Se va completando con cada peligro controlado.',use:'Cuando todos los peligros están identificados, evaluados y controlados se registra y firma la matriz; luego se programa su revisión periódica.',risk:'Una matriz incompleta, ambigua o desactualizada deja peligros sin control y reduce la efectividad de las medidas preventivas.',acts:function(){var s=S[cur];if(!s)return[];if(s.k==='register')return[['Registrar y firmar la matriz IPERC','register']];if(s.k==='review')return[['Programar la revisión y actualización del IPERC','review']];return[];}});
+/* ---------- peligros ---------- */
+var HZ=[];
+function hzActs(g){var s=S[cur];if(!s)return[];var d=g.userData;if(d.done[s.k])return[];var a=[];
+ if(s.k==='identify')a.push(['Registrar como peligro identificado','identify']);
+ if(s.k==='classify')for(var t in TY)a.push(['Clasificar: Peligro '+TY[t].toLowerCase(),'classify:'+t]);
+ if(s.k==='evaluate')for(var l in LV)a.push(['Nivel de riesgo: '+LV[l][0],'evaluate:'+l]);
+ if(s.k==='control')CO.forEach(function(c,i){a.push([(i+1)+'. '+CT[c],'control:'+c]);});return a;}
+function mkH(g,c){c.done={};c.hz=1;c.acts=hzActs;c.desc=c.desc+'<br><b>Probabilidad estimada:</b> '+c.P+' · <b>Severidad:</b> '+c.Sv;c.lvl=MAT[c.P][c.Sv];c.use='Ciclo IPERC: 1) identificar el peligro, 2) clasificarlo, 3) evaluar con la matriz (probabilidad × severidad), 4) controlar según la jerarquía.';reg(g,c);HZ.push(g);}
+var wv=[];
+/* H1 prensa */
+var h1=G(-6,0,-3);B(2,.4,1.4,0x37474f,0,.2,0,h1);B(.3,1.8,1.2,0x546e7a,-.8,1.3,0,h1);B(.3,1.8,1.2,0x546e7a,.8,1.3,0,h1);B(2,.4,1.2,0x546e7a,0,2.3,0,h1);C(.2,.2,.8,0x9e9e9e,0,1.6,0,h1);B(1.3,.2,1,0x263238,0,.6,0,h1);
+for(var i=0;i<3;i++){var r=new THREE.Mesh(new THREE.TorusGeometry(.8+i*.4,.02,6,24),new THREE.MeshBasicMaterial({color:0xe65100,transparent:true,opacity:.5}));r.rotation.x=Math.PI/2;r.position.set(0,2.8,0);h1.add(r);wv.push(r);}
+var enc=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.8,1.9),new THREE.MeshStandardMaterial({color:0x90caf9,transparent:true,opacity:.35}));enc.position.set(0,1.4,0);enc.visible=false;h1.add(enc);
+var w1=person(0x8d6e63,0xf2c200);w1.position.set(1.8,0,.9);w1.rotation.y=-Math.PI/2.5;h1.add(w1);
+mkH(h1,{n:'Prensa hidráulica en operación',desc:'Máquina que opera varias horas al día y genera ruido continuo muy elevado; el operario cercano no usa protección auditiva.',risk:'Pérdida auditiva (hipoacusia) por exposición prolongada.',P:'Alta',Sv:'Moderada',type:'fisico',clsOk:'Físico: factor del ambiente de trabajo como ruido, vibraciones, temperaturas o electricidad.',ctl:'ing',why:'No se puede eliminar la prensa (es parte del proceso) ni sustituirla por otra sin ruido.',fx:function(){enc.visible=true;wv.forEach(function(r){r.visible=false;});},row:['Prensa hidráulica','Físico','Importante','Cabina de aislamiento acústico']});
+/* H2 solvente */
+var h2=G(3.5,0,-3);var drm=C(.38,.38,1,0xd9691a,0,.5,0,h2);C(.4,.4,.05,0x222,0,1.02,0,h2);var dl=lbl('SOLVENTE',.5,.25,'#fff','#c62828',22);dl.position.set(0,.55,.39);h2.add(dl);var cp=C(.12,.12,.04,0x777,.5,.02,.5,h2);for(var i=0;i<3;i++){var rg2=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),M(0x6d5a47,1));rg2.position.set(-.7+i*.2,.15,.6);h2.add(rg2);}var fl=new THREE.Mesh(new THREE.ConeGeometry(.1,.3,8),new THREE.MeshBasicMaterial({color:0xff5722}));fl.position.set(.9,1.1,.2);h2.add(fl);
+mkH(h2,{n:'Bidón de solvente abierto',desc:'Solvente inflamable en bidón sin tapa, junto a trapos y a una fuente de chispas. Se percibe olor intenso a vapores.',risk:'Inhalación de vapores tóxicos e incendio/explosión por contacto con chispas.',P:'Media',Sv:'Alta',type:'quimico',clsOk:'Químico: sustancias como vapores, gases, polvos, líquidos y solventes.',ctl:'sust',why:'El proceso de limpieza necesita un producto: no se puede eliminar la tarea, pero sí cambiar el solvente.',fx:function(){drm.material.color.setHex(0x2e7d32);dl.visible=false;var l2=lbl('A BASE DE AGUA',.7,.28,'#fff','#2e7d32',22);l2.position.set(0,.55,.39);h2.add(l2);fl.visible=false;},row:['Solvente inflamable abierto','Químico','Importante','Producto a base de agua']});
+/* H3 residuos */
+var h3=G(7.8,0,1.5);C(.5,.45,.9,0x2e7d32,0,.45,0,h3);C(.5,.5,.12,0x6d4c41,0,.96,0,h3);var fls=[];for(var i=0;i<5;i++){var f2=new THREE.Mesh(new THREE.SphereGeometry(.04,6,6),new THREE.MeshBasicMaterial({color:0x111111}));h3.add(f2);fls.push(f2);}
+mkH(h3,{n:'Contenedor de residuos orgánicos descubierto',desc:'Residuos orgánicos en descomposición, con moho y moscas, en un contenedor sin tapa dentro del taller.',risk:'Infecciones y alergias por exposición a hongos, bacterias y otros microorganismos.',P:'Alta',Sv:'Leve',type:'biologico',clsOk:'Biológico: bacterias, virus, hongos, parásitos y residuos orgánicos contaminados.',ctl:'elim',why:'',fx:function(){tw(h3,'position',13,0,4,1500);fls.forEach(function(f){f.visible=false;});},row:['Residuos orgánicos descubiertos','Biológico','Moderado','Retiro y disposición de residuos']});
+/* H4 cajas */
+var h4=G(-3,0,3);for(var i=0;i<3;i++)B(.7,.5,.6,0xb08d57,i*.75-.5,.25,0,h4,.95);B(.7,.5,.6,0xb08d57,-.1,.75,0,h4,.95);var w4=person(0xe65100,0xf2c200);w4.position.set(1.4,0,.2);w4.rotation.set(.5,-Math.PI/2,0);h4.add(w4);var l4=lbl('25 kg',.5,.2,'#fff','#37474f',22);l4.position.set(-.1,.78,.31);h4.add(l4);
+var jack=new THREE.Group();B(.5,.1,1.1,0xf2c200,0,.1,0,jack);B(.06,.9,.06,0x333,0,.55,-.5,jack);B(.4,.05,.05,0x333,0,1,-.5,jack);jack.position.set(1.2,0,1.2);jack.visible=false;h4.add(jack);
+mkH(h4,{n:'Levantamiento manual de cajas pesadas',desc:'Trabajador levanta del piso cajas de 25 kg varias veces por hora, con la espalda flexionada.',risk:'Lesiones lumbares y trastornos musculoesqueléticos por sobreesfuerzo.',P:'Alta',Sv:'Moderada',type:'ergonomico',clsOk:'Ergonómico: posturas, esfuerzos, movimientos repetitivos y manipulación de cargas.',ctl:'ing',why:'La carga debe seguir moviéndose en el proceso, no se puede eliminar ni sustituir por otra.',fx:function(){jack.visible=true;},row:['Levantamiento manual de cargas','Ergonómico','Importante','Carretilla / ayuda mecánica']});
+/* H5 turnos */
+var h5=G(-1.5,2.4,-5.88);B(3.2,1.6,.06,0xffffff,0,0,0,h5);var l5=lbl('TURNOS DE 14 H · SIN PAUSAS · META +30 %',3,.5,'#fff','#c62828',30);l5.position.set(0,.2,.04);h5.add(l5);var l5t=lbl('PANEL DE TURNOS',3,.3,'#fff','#37474f',26);l5t.position.set(0,.65,.04);h5.add(l5t);
+mkH(h5,{n:'Panel de turnos del personal',desc:'Los turnos de 14 horas sin pausas ni rotación, con metas de producción crecientes, generan cansancio y presión constante en los trabajadores.',risk:'Estrés laboral, fatiga y errores que pueden causar accidentes.',P:'Media',Sv:'Moderada',type:'psicosocial',clsOk:'Psicosocial: carga de trabajo, jornadas extensas, presión y organización del trabajo.',ctl:'adm',why:'No existe una máquina que modificar ni un producto que sustituir: el origen es la organización del trabajo.',fx:function(){h5.remove(l5);l5=lbl('ROTACIÓN DE TAREAS · PAUSAS ACTIVAS · TURNOS DE 8 H',3,.5,'#fff','#2e7d32',28);l5.position.set(0,.2,.04);h5.add(l5);},row:['Jornadas extensas sin pausas','Psicosocial','Moderado','Rotación, pausas y turnos de 8 h']});
+/* H6 cable */
+var h6=G(.5,0,.5);var cab=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-2,.04,-.3),new THREE.Vector3(-.8,.05,.3),new THREE.Vector3(.4,.04,-.2),new THREE.Vector3(1.6,.05,.4)]),24,.04,6),M(0x111111));h6.add(cab);B(.25,.03,.03,0xb87333,.4,.07,-.2,h6,.3,.8);var pdl=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.02,20),new THREE.MeshStandardMaterial({color:0x4aa3d8,transparent:true,opacity:.55,roughness:.1}));pdl.position.set(.4,.015,-.1);h6.add(pdl);
+mkH(h6,{n:'Cable con conductor expuesto sobre piso mojado',desc:'Extensión con aislamiento dañado cruza el pasillo y pasa por un charco, junto a la prensa.',risk:'Electrocución, quemaduras y caídas.',P:'Alta',Sv:'Alta',type:'fisico',clsOk:'Físico: la electricidad es un peligro físico del ambiente de trabajo.',ctl:'elim',why:'',fx:function(){h6.visible=false;},row:['Cable dañado sobre piso mojado','Físico','Intolerable','Retiro del cable y reparación']});
+/* H7 peldaño */
+var h7=G(11,0,-2.5);B(2,.18,1,0x9e9e9e,0,.09,0,h7);B(2,.02,.15,0xf2c200,0,.19,.4,h7);var l7=lbl('DESNIVEL',1,.25,'#000','#f2c200',22);l7.rotation.x=-Math.PI/2;l7.position.set(0,.2,0);h7.add(l7);
+mkH(h7,{n:'Desnivel menor en el piso',desc:'Pequeño desnivel de 18 cm ya señalizado con cinta amarilla, en una zona de poco tránsito.',risk:'Tropiezos leves.',P:'Baja',Sv:'Leve',type:'fisico',clsOk:'Físico: condición del ambiente o de las instalaciones que puede causar daño por contacto o caída.',ctl:'adm',why:'Es un riesgo bajo: no justifica obras ni cambios; basta mantener la señalización.',fx:function(){var s2=lbl('MANTENGA ORDEN Y LIMPIEZA',1.6,.3,'#fff','#2e7d32',24);s2.rotation.x=-Math.PI/2;s2.position.set(0,.2,-.3);h7.add(s2);},row:['Desnivel menor señalizado','Físico','Tolerable','Mantener señalización y orden']});
+/* ---------- no peligros (controles existentes) ---------- */
+var ex=G(14,0,-5.4);C(.14,.14,.6,0xc62828,0,.3,0,ex);C(.05,.05,.1,0x222,0,.65,0,ex);var ep=G(-13,0,2);C(.03,.03,2,0x555,0,1,0,ep);B(1,.7,.05,0x1565c0,0,1.8,0,ep);var el=lbl('USO OBLIGATORIO DE EPP',.95,.3,'#fff','#1565c0',24);el.position.set(0,1.8,.04);ep.add(el);
+reg(ex,{n:'Extintor vigente y señalizado',desc:'Extintor con manómetro en zona verde, en su soporte y con señal.',use:'Control existente de emergencia.',risk:'—',notHz:'Este elemento es un control existente (extintor operativo y señalizado), no un peligro.',acts:function(){var s=S[cur];return s&&s.k==='identify'?[['Registrar como peligro identificado','identify']]:[];}});
+reg(ep,{n:'Letrero de uso obligatorio de EPP',desc:'Señal que recuerda el uso de equipos de protección personal en el taller.',use:'Control administrativo existente (señalización).',risk:'—',notHz:'Una señal de seguridad es un control existente (administrativo), no un peligro.',acts:function(){var s=S[cur];return s&&s.k==='identify'?[['Registrar como peligro identificado','identify']]:[];}});
+/* badges */
+function setBadge(g,t,col){var d=g.userData;if(d.bd)scene.remove(d.bd);var w=Math.max(.5,t.length*.11+.3),b=lbl(t,w,.32,col==='#f9a825'?'#000':'#fff',col,28);b.position.set(d.top[0],d.top[1],d.top[2]);scene.add(b);d.bd=b;}
+/* ---------- animación y estado ---------- */
+var tws=[];function tw(o,p,x,y,z,ms,cb){tws.push({o:o,p:p,a:o[p].clone(),b:new THREE.Vector3(x,y,z),t:0,d:ms||900,cb:cb});}
+var cur=0,cnt=0,errs=0,sel=null,hov=null,flash=null,T0=Date.now();
+var S=[
+{k:'identify',n:7,t:'1 · IDENTIFICAR los 7 peligros del taller',ok:'Los 7 peligros del taller fueron identificados.'},
+{k:'classify',n:7,t:'2 · CLASIFICAR cada peligro (físico, químico, biológico, ergonómico, psicosocial)',ok:'Todos los peligros fueron clasificados.'},
+{k:'evaluate',n:7,t:'3 · EVALUAR el nivel de riesgo con la matriz',ok:'Todos los riesgos fueron evaluados con la matriz.'},
+{k:'control',n:7,t:'4 · CONTROLAR cada riesgo según la jerarquía de controles',ok:'Todos los riesgos cuentan con su control.'},
+{k:'register',t:'5 · REGISTRAR y firmar la Matriz IPERC',ok:'Correcto: la matriz documenta peligros, riesgos, nivel y medidas de control de forma verificable.'},
+{k:'review',t:'6 · PROGRAMAR la revisión y actualización del IPERC',ok:'Correcto: el IPERC se revisa y actualiza periódicamente y ante cambios en el proceso, incidentes o nuevos peligros.'}];
+var $=function(i){return document.getElementById(i);};
+function toast(m,c,ms){var t=$('toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},ms||4500);}
+function ui(){var h='';S.forEach(function(s,i){h+='<li class="'+(i<cur?'ok':i==cur?'on':'')+'">'+s.t+(i==cur&&s.n?' ('+cnt+'/'+s.n+')':'')+'</li>';});$('sl').innerHTML=h;var done=cur*7+(cur<S.length&&S[cur].n?cnt:0),tot=4*7+2*7;if(cur>=4)done=4*7+(cur-4)*7;var p=Math.round(Math.min(100,done/tot*100));$('pgb').style.width=p+'%';$('pgt').textContent='Progreso '+p+' % · Errores: '+errs;$('task').textContent=cur<S.length?S[cur].t+(S[cur].n?' ('+cnt+'/'+S[cur].n+')':''):'Práctica completada';}
+function em(g){var hx=flash&&flash.g===g?flash.c:g===sel?0x1a3a7a:g===hov?0x2a6ad0:0;g.traverse(function(m){if(m.isMesh&&m.material.emissive&&!m.userData.noEm)m.material.emissive.setHex(hx);});}
+function fl3(g,c){flash={g:g,c:c};em(g);setTimeout(function(){flash=null;em(g);},700);}
+function showInfo(g){var d=g.userData,a=d.acts(g);var h='<h2>'+d.n+'</h2><h4>Descripción</h4>'+d.desc+'<h4>Uso correcto</h4>'+d.use+'<div class="risk"><b>⚠ Riesgos y seguridad:</b> '+d.risk+'</div>';if(d.hz&&S[cur]&&S[cur].k!=='identify'&&d.done.classify)h+='<p><b>Clasificación registrada:</b> '+TY[d.type]+'</p>';if(d.hz&&d.done.evaluate)h+='<p><b>Nivel de riesgo:</b> '+LV[d.lvl][0]+'</p>';a.forEach(function(x,i){h+='<button class="act" data-i="'+i+'">▶ '+x[0]+'</button>';});if(!a.length)h+='<p style="color:#7a8794;margin-top:12px">Sin acciones disponibles en esta fase.</p>';$('ib').innerHTML=h;var bs=$('ib').querySelectorAll('.act');for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){act(a[+b.dataset.i][1],g);};})(bs[i]);}
+function select(g){var o=sel;sel=g;if(o)em(o);if(g){em(g);showInfo(g);}}
+function adv(){cur++;cnt=0;ui();if(cur>=S.length){finish();return;}if(sel)showInfo(sel);}
+function err(m,g){errs++;fl3(g,0xc62828);toast('✖ '+m,'bad',7000);ui();showInfo(g);}
+function act(key,g){
+ if(cur>=S.length)return;var s=S[cur],p=key.split(':'),k=p[0],v=p[1],d=g.userData;
+ if(k!==s.k){err('Esta acción no corresponde a la fase actual: '+s.t+'.',g);return;}
+ if(k==='register'){rst.material.map=lbl('REGISTRADA Y FIRMADA',2.2,.26,'#fff','#2e7d32',26).material.map;fl3(g,0x2e7d32);toast('✔ '+s.ok,'ok',5200);adv();return;}
+ if(k==='review'){fl3(g,0x2e7d32);toast('✔ '+s.ok,'ok',5200);adv();return;}
+ if(k==='identify'){if(!d.hz){err(d.notHz||'Esto no es un peligro.',g);return;}if(d.done.identify)return;d.done.identify=true;setBadge(g,'¡PELIGRO!','#c62828');fl3(g,0x2e7d32);cnt++;toast('✔ Peligro identificado: '+d.n+' ('+cnt+'/'+s.n+').','ok',2800);}
+ if(k==='classify'){if(v!==d.type){err('Clasificación incorrecta. '+(d.type===v?'':'Revise de qué factor se trata: ¿sustancia, ambiente/energía, microorganismo, esfuerzo/postura u organización del trabajo?'),g);return;}d.done.classify=true;setBadge(g,TY[v].toUpperCase(),'#1565c0');fl3(g,0x2e7d32);cnt++;toast('✔ '+d.clsOk+' ('+cnt+'/'+s.n+')','ok',4200);}
+ if(k==='evaluate'){if(v!==d.lvl){err('Nivel incorrecto. Con probabilidad '+d.P+' y severidad '+d.Sv+', revise la celda correspondiente en la matriz.',g);return;}d.done.evaluate=true;setBadge(g,LV[v][0].toUpperCase(),LV[v][1]);fl3(g,0x2e7d32);cnt++;toast('✔ Nivel '+LV[v][0]+': '+LVACT[v]+' ('+cnt+'/'+s.n+')','ok',5200);}
+ if(k==='control'){if(v!==d.ctl){var iv=CO.indexOf(v),ic=CO.indexOf(d.ctl);err(iv<ic?'No es viable en este caso: '+d.why+' Pruebe con el siguiente nivel de la jerarquía.':'Existe un control de mayor jerarquía aplicable a este peligro. '+(v==='epp'?'El EPP es el último recurso: protege pero no elimina el peligro.':'Aplique la jerarquía en orden: eliminación, sustitución, ingeniería, administrativos y EPP.'),g);return;}d.done.control=true;d.fx();setBadge(g,'CONTROLADO','#2e7d32');var i=HZ.indexOf(g),rw=d.row;rrows[i].material.map=lbl(rw[0]+' | '+rw[1]+' | '+rw[2]+' | '+rw[3],6,.3,'#000','#fff',20).material.map;rrows[i].visible=true;fl3(g,0x2e7d32);cnt++;toast('✔ '+CT[v]+' es el control de mayor jerarquía viable. ('+cnt+'/'+s.n+')','ok',4500);}
+ ui();if(cnt>=s.n){toast('✔ '+s.ok,'ok',4500);adv();}else showInfo(g);}
+function finish(){var sec=Math.round((Date.now()-T0)/1000);$('eb').innerHTML='<h2 style="margin-top:0;color:#0f2a4a">✅ Práctica completada</h2><p>Elaboró la matriz IPERC del taller: identificó, clasificó, evaluó y controló 7 peligros aplicando la matriz de riesgo y la jerarquía de controles.</p><p><b>Errores:</b> '+errs+'<br><b>Tiempo:</b> '+Math.floor(sec/60)+' min '+sec%60+' s</p><p>'+(errs===0?'Excelente: ejecutó la secuencia sin errores.':'Revise las fases donde se equivocó y repita la práctica.')+'</p><button class="act" id="e1">Reiniciar simulación</button><button class="act" id="e2" style="background:#607d8b">Seguir explorando</button>';$('end').style.display='flex';$('e1').onclick=reset;$('e2').onclick=function(){$('end').style.display='none';};}
+function reset(){location.reload();}
+/* ---------- entrada ---------- */
+var rcs=new THREE.Raycaster(),mo=new THREE.Vector2(),dn=null,el2=renderer.domElement;
+function pick(e){var r=el2.getBoundingClientRect();mo.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rcs.setFromCamera(mo,camera);var ms=[];objs.forEach(function(g){if(!g.visible)return;g.traverse(function(m){if(m.isMesh&&m.visible){m.userData.own=g;ms.push(m);}});});var h=rcs.intersectObjects(ms,false);return h.length?h[0].object.userData.own:null;}
+el2.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};});
+el2.addEventListener('pointermove',function(e){if(e.buttons)return;var g=pick(e);if(g!==hov){var o=hov;hov=g;if(o)em(o);if(g)em(g);el2.style.cursor=g?'pointer':'default';}});
+el2.addEventListener('pointerup',function(e){if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<5&&e.button===0){var g=pick(e);if(g)select(g);}dn=null;});
+el2.addEventListener('dblclick',function(e){var g=pick(e);if(g){var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);tw(ctl,'target',c.x,c.y,c.z,700);}});
+window.addEventListener('keydown',function(e){if(e.key==='r'||e.key==='R')camReset();if(e.key==='Escape'){select(null);$('ib').innerHTML='<p>Seleccione un objeto de la escena.</p>';}});
+function camReset(){tw(camera,'position',HOME.x,HOME.y,HOME.z,800);tw(ctl,'target',HT.x,HT.y,HT.z,800);}
+$('rc').onclick=camReset;$('rs').onclick=reset;
+function resize(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+/* ---------- bucle ---------- */
+var clk=new THREE.Clock(),tmin=new THREE.Vector3(-16,0,-7),tmax=new THREE.Vector3(16,3,10);
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05),tm=clk.elapsedTime;
+ for(var i=tws.length-1;i>=0;i--){var w=tws[i];w.t+=dt*1000;var k=Math.min(1,w.t/w.d),e=k*k*(3-2*k);w.o[w.p].lerpVectors(w.a,w.b,e);if(k>=1){tws.splice(i,1);if(w.cb)w.cb();}}
+ wv.forEach(function(r,i){var s=1+((tm*.8+i*.33)%1)*.6;r.scale.set(s,s,s);r.material.opacity=.5*(1-((tm*.8+i*.33)%1));});
+ fls.forEach(function(f,i){f.position.set(Math.sin(tm*3+i*2)*.5,1.2+Math.sin(tm*4+i)*.2,Math.cos(tm*3+i*2)*.5);});
+ ctl.target.clamp(tmin,tmax);ctl.update();renderer.render(scene,camera);}
+resize();ui();loop();
+})();
+</script></body></html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFOSET · Simulador 3D · Trabajos en Caliente y Prevención de Incendios</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1d2733;background:#eef1f5;overflow:hidden}
+#top{background:#0f2a4a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#top b.logo{font-size:20px;letter-spacing:2px}#top .c{flex:1;min-width:200px}#top .c small{display:block;opacity:.75}
+#pg{width:220px}#pg div{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}#pg i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .4s}
+#app{flex:1;display:flex;min-height:0}
+#steps{width:250px;background:#fff;border-right:1px solid #d5dbe3;padding:12px;overflow:auto}
+#steps h3,#info h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5b6b7d}
+#steps ol{margin:0;padding-left:20px}#steps li{margin:6px 0;color:#7a8794}#steps li.on{color:#0f2a4a;font-weight:600}#steps li.ok{color:#2e7d32;text-decoration:line-through}
+#cv{flex:1;position:relative;min-width:0}#cv canvas{display:block}
+#info{width:320px;background:#fff;border-left:1px solid #d5dbe3;padding:14px;overflow:auto}
+#info h2{margin:0 0 6px;font-size:18px;color:#0f2a4a}#info h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;color:#5b6b7d}
+.risk{background:#fff3e0;border-left:4px solid #e65100;padding:8px;margin-top:12px;border-radius:3px;color:#7a2e00}
+.act{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:5px;background:#0f2a4a;color:#fff;font-size:14px;cursor:pointer}.act:hover{background:#1c4a7d}
+#bot{background:#fff;border-top:1px solid #d5dbe3;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#5b6b7d}
+#bot .t{flex:1;min-width:220px}#bot button{padding:7px 12px;border:1px solid #0f2a4a;background:#fff;color:#0f2a4a;border-radius:5px;cursor:pointer;font-weight:600}#bot button:hover{background:#0f2a4a;color:#fff}
+#task{font-weight:700;color:#0f2a4a}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:560px;padding:12px 18px;border-radius:6px;color:#fff;font-weight:600;box-shadow:0 4px 16px #0004;display:none;z-index:5}
+#toast.ok{background:#2e7d32}#toast.bad{background:#c62828}#toast.inf{background:#0f2a4a}
+#end{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#end div{background:#fff;padding:28px;border-radius:10px;max-width:440px}
+.nogl{padding:40px;color:#c62828;font-size:16px}
+@media(max-width:900px){#app{flex-direction:column}#steps{display:none}#info{width:auto;max-height:38vh;border-left:0;border-top:1px solid #d5dbe3}#pg{width:100%}}
+</style></head><body>
+<div id="top"><b class="logo">INFOSET</b><div class="c"><b>Trabajos en Caliente y Prevención de Incendios</b><small>Práctica: Preparar, autorizar y ejecutar un trabajo de soldadura con permiso</small></div><div id="pg"><small id="pgt">Progreso 0 %</small><div><i id="pgb"></i></div></div></div>
+<div id="app"><div id="steps"><h3>Secuencia del permiso</h3><ol id="sl"></ol></div><div id="cv"></div>
+<div id="info"><h3>Información del objeto</h3><div id="ib"><p>Haga clic en cualquier objeto resaltado de la escena para ver su propósito, uso correcto y riesgos. Luego ejecute la acción correspondiente en el orden correcto.</p></div></div></div>
+<div id="bot"><div class="t"><span id="task"></span><br>Mouse: izq. = rotar · rueda = zoom · der. = mover · doble clic = enfocar objeto</div><button id="rc">RESET CAMERA</button><button id="rs">REINICIAR SIMULACIÓN</button></div>
+<div id="toast"></div><div id="end"><div id="eb"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('cv');
+if(typeof THREE==='undefined'||!THREE.OrbitControls){cv.innerHTML='<div class="nogl">No se pudo cargar Three.js. Verifique su conexión a Internet (CDN jsdelivr) y recargue la página.</div>';return;}
+var renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){cv.innerHTML='<div class="nogl">WebGL no está disponible en este navegador o equipo. Active la aceleración por hardware o use Chrome/Edge/Firefox actualizados.</div>';return;}
+renderer.shadowMap.enabled=true;cv.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0xdde4ec);scene.fog=new THREE.Fog(0xdde4ec,26,50);
+var camera=new THREE.PerspectiveCamera(50,1,.1,100),HOME=new THREE.Vector3(9,6.5,11),HT=new THREE.Vector3(0,1,0);
+camera.position.copy(HOME);
+var ctl=new THREE.OrbitControls(camera,renderer.domElement);ctl.target.copy(HT);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=2;ctl.maxDistance=26;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.75));
+var sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(6,11,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);var sc=sun.shadow.camera;sc.left=-13;sc.right=13;sc.top=10;sc.bottom=-10;scene.add(sun);
+/* ---------- helpers ---------- */
+function M(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r,metalness:m||0});}
+function B(w,h,d,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function C(rt,rb,h,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function G(x,y,z){var g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;}
+function lbl(t,w,h,fg,bg,px){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);var f=Math.min(c.height*.62,px*2);x.font='bold '+f+'px Arial';while(x.measureText(t).width>c.width*.9&&f>8){f-=2;x.font='bold '+f+'px Arial';}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(t,c.width/2,c.height/2+f*.04);var tx=new THREE.CanvasTexture(c);tx.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));}
+function person(torso,hel,visor){var g=new THREE.Group();B(.16,.8,.2,0x2b3a55,-.11,.4,0,g);B(.16,.8,.2,0x2b3a55,.11,.4,0,g);B(.45,.6,.26,torso,0,1.1,0,g);var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(0,1.58,0);g.add(h);var hh=new THREE.Mesh(new THREE.SphereGeometry(.18,16,10,0,6.3,0,1.5),M(hel));hh.position.set(0,1.62,0);g.add(hh);if(visor)B(.3,.22,.06,0x111111,0,1.58,-.17,g);return g;}
+var objs=[];
+function reg(g,d){g.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(g),s=new THREE.Vector3(),c=new THREE.Vector3();b.getSize(s);b.getCenter(c);var h=new THREE.Mesh(new THREE.BoxGeometry(s.x+.3,s.y+.3,s.z+.3),new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c).sub(g.position);g.add(h);g.userData=d;objs.push(g);return g;}
+/* ---------- entorno ---------- */
+var fl=B(26,.2,18,0xb9bfc7,0,-.1,0,null,.9);
+B(26,5,.3,0xeef1f5,0,2.5,-6.2);B(.3,5,18,0xe6eaef,-13,2.5,0);
+for(var i=-3;i<=3;i++)B(.4,5,.4,0x1c4a7d,i*4,2.5,-5.9);
+var bn=lbl('TALLER DE MANTENIMIENTO · ÁREA DE TRABAJOS EN CALIENTE',9,.9,'#fff','#0f2a4a',26);bn.position.set(0,3.8,-5.6);scene.add(bn);
+var st=lbl('ALMACÉN INFLAMABLES',4.4,3,'#111','#f2c200',34);st.rotation.x=-Math.PI/2;st.position.set(-9,.02,5.6);scene.add(st);
+var wm=lbl('⚠ PELIGRO: TRABAJOS EN CALIENTE',2.6,.6,'#fff','#c62828',28);wm.position.set(-9.5,2.4,-5.6);scene.add(wm);
+/* ---------- banco + tubería ---------- */
+var bench=G(0,0,0);B(3,.12,1.2,0x7d8791,0,.9,0,bench,.5,.5);[[-1.3,-.5],[1.3,-.5],[-1.3,.5],[1.3,.5]].forEach(function(p){B(.1,.9,.1,0x4a5560,p[0],.45,p[1],bench,.6,.4);});
+var pipe=C(.13,.13,2.4,0x8e969e,0,1.09,0,bench,.4,.8);pipe.rotation.z=Math.PI/2;
+var seam=new THREE.Mesh(new THREE.TorusGeometry(.135,.03,10,24),new THREE.MeshBasicMaterial({color:0xff7a1a}));seam.rotation.y=Math.PI/2;seam.position.set(0,1.09,0);seam.visible=false;bench.add(seam);
+reg(bench,{n:'Banco de trabajo con tubería de acero',desc:'Pieza a soldar (unión de tubería) sobre banco metálico estable.',use:'Verificar que la pieza esté firme, limpia y sin residuos de pintura, grasa o líquidos inflamables antes de iniciar.',risk:'Las chispas y escoria pueden viajar varios metros y caer en grietas o en materiales combustibles lejanos.',acts:[]});
+/* ---------- combustibles ---------- */
+var drum=G(-3.5,0,1.8);C(.32,.32,.9,0xd9691a,0,.45,0,drum,.5,.3);C(.33,.33,.05,0x333,0,.92,0,drum);B(.3,.3,.02,0xffeb3b,0,.5,.325,drum);
+reg(drum,{n:'Tambor de solvente (thinner)',desc:'Recipiente con líquido inflamable, mal ubicado a pocos metros de la soldadura.',use:'Retirar al almacén de inflamables, ventilado, cerrado y señalizado, o aislar con barreras según el procedimiento (referencia: NFPA 51B menciona 11 m / 35 ft de separación).',risk:'Sus vapores se encienden con una sola chispa y pueden provocar flash fire o explosión.',acts:[['Retirar al almacén de inflamables','retire']]});
+var pal=G(-2.6,0,3.1);for(var i=0;i<3;i++)B(1.1,.14,1,0xb07d3f,0,.1+i*.2,0,pal,.95);reg(pal,{n:'Pallets de madera apilados',desc:'Material combustible común (Clase A) dejado cerca del área caliente.',use:'Retirar de la zona de trabajo o proteger con manta ignífuga cuando no sea posible moverlos.',risk:'La madera puede encenderse por chispas y mantener brasas que arden después de terminar el trabajo.',acts:[['Retirar pallets','retire']]});
+var rag=G(-1.5,0,2.5);for(var i=0;i<5;i++){var s=new THREE.Mesh(new THREE.SphereGeometry(.18+i%2*.05,10,8),M(0x6d5a47,1));s.position.set((i-2)*.12,.15+(i%2)*.1,(i%3-1)*.1);s.castShadow=true;rag.add(s);}
+reg(rag,{n:'Trapos con aceite y grasa',desc:'Trapos impregnados de aceite acumulados en el piso.',use:'Retirar a contenedor metálico cerrado y fuera del área de trabajo.',risk:'Los trapos con aceite se encienden fácilmente y pueden autocalentarse; una chispa basta para iniciar fuego.',acts:[['Retirar trapos','retire']]});
+/* ---------- detector ---------- */
+var det=G(1.8,0,2.3);B(.7,.7,.5,0x8d6e63,0,.35,0,det);B(.22,.34,.1,0x263238,0,.87,0,det);var scr=B(.16,.1,.02,0xb71c1c,0,.92,.06,det);scr.material.emissive=new THREE.Color(0xb71c1c);scr.material.emissiveIntensity=.2;
+reg(det,{n:'Detector multigás (explosímetro)',desc:'Instrumento para medir %LIE de gases inflamables, O₂ y CO.',use:'Medir antes de iniciar y monitorear durante el trabajo. Se suele exigir lectura por debajo del 10 % del LIE (según su procedimiento). No iniciar con lecturas fuera de rango.',risk:'Medir con la fuente de vapores presente da lecturas altas: la atmósfera no es segura.',acts:[['Medir atmósfera','measure']]});
+/* ---------- conos ---------- */
+var cones=G(6.8,0,3.4),cn=[];for(var i=0;i<4;i++){var c=G(0,0,0);scene.remove(c);cones.add(c);C(.02,.16,.6,0xff6d00,0,.3,0,c);B(.4,.04,.4,0x222,0,.02,0,c);c.position.set(i*.45,0,(i%2)*.3);cn.push(c);}
+reg(cones,{n:'Conos y cinta de delimitación',desc:'Elementos para cerrar físicamente el área de trabajo.',use:'Delimitar un perímetro alrededor de la zona, con señal visible «Trabajos en caliente», para impedir el paso de personal ajeno.',risk:'Sin delimitación, personas o vehículos pueden ingresar a la zona de chispas y radiación.',acts:[['Delimitar el área','delimit']]});
+var tapes=[];[[-4.6,-3,4.6,-3],[4.6,-3,4.6,4],[4.6,4,-4.6,4],[-4.6,4,-4.6,-3]].forEach(function(p){var l=Math.hypot(p[2]-p[0],p[3]-p[1]);var t=B(l,.05,.03,0xf2c200,(p[0]+p[2])/2,.9,(p[1]+p[3])/2);t.rotation.y=-Math.atan2(p[3]-p[1],p[2]-p[0]);t.visible=false;tapes.push(t);});
+/* ---------- manta ---------- */
+var bl=G(6.4,0,.3);B(.9,.5,.7,0xb08d57,0,.25,0,bl,.9);B(.9,.04,.7,0x333,0,.5,0,bl);
+reg(bl,{n:'Manta ignífuga',desc:'Manta resistente al calor para cubrir piso, equipos y aberturas.',use:'Cubrir pisos combustibles, grietas y aberturas dentro del radio de chispas para impedir que escoria caliente ingrese.',risk:'Chispas y escorias a 1000 °C o más pueden caer por rendijas y encender materiales ocultos.',acts:[['Cubrir piso y aberturas','cover']]});
+var bf=B(3.6,.03,2.8,0xb08d57,0,.02,0,null,.95);bf.scale.set(.05,1,.05);bf.visible=false;
+/* ---------- extintor ---------- */
+var ext=G(5.6,.5,-5.8);B(.7,.04,.04,0x333,0,.45,-.14,ext);C(.14,.14,.6,0xc62828,0,.3,0,ext,.4,.2);C(.05,.08,.12,0x222,0,.66,0,ext);B(.2,.05,.05,0x222,.07,.74,0,ext);var nz=C(.02,.02,.3,0x111,.2,.5,.05,ext);nz.rotation.z=1;B(.1,.1,.01,0xffeb3b,0,.35,.14,ext);
+reg(ext,{n:'Extintor PQS ABC',desc:'Extintor portátil de polvo químico seco para fuegos Clase A, B y C.',use:'Posicionarlo junto al área ANTES de iniciar, con manómetro en verde y pasador. Uso: Jalar pasador, Apuntar a la base, Presionar, Barrer.',risk:'Un extintor lejano o inaccesible retrasa la respuesta: los primeros 60 segundos de un conato son decisivos.',acts:[['Colocar junto al área de trabajo','position'],['Combatir el conato (técnica PASS)','extinguish']]});
+/* ---------- EPP ---------- */
+var ppe=G(6.4,0,-2.4);B(1.2,.08,.4,0x4a5560,0,1.4,0,ppe);B(.06,1.5,.06,0x4a5560,-.55,.75,0,ppe);B(.06,1.5,.06,0x4a5560,.55,.75,0,ppe);B(.3,.3,.2,0x111,-.3,1.6,.05,ppe);B(.28,.2,.1,0x8d5524,.1,1.5,.1,ppe);B(.35,.55,.1,0x9e9e9e,.38,1.15,.08,ppe);
+reg(ppe,{n:'Estación de EPP para soldadura',desc:'Careta con filtro, guantes de cuero, chaqueta/mandil ignífugo, polainas, botas de seguridad y protección respiratoria.',use:'Inspeccionar cada pieza y colocarse el EPP completo antes de iniciar. Retirar ropa con grasa o sintética que pueda fundirse.',risk:'Sin EPP: quemaduras, lesión ocular por radiación UV/IR y exposición a humos metálicos.',acts:[['Colocarse el EPP completo','ppe']]});
+var wp=person(0x6d4c41,0x1c4a7d,true);wp.position.set(.9,0,1.3);wp.rotation.y=Math.PI;wp.visible=false;scene.add(wp);
+/* ---------- permiso ---------- */
+var pm=G(-6,0,-3.6);B(.08,1.8,.08,0x4a5560,-.7,.9,0,pm);B(.08,1.8,.08,0x4a5560,.7,.9,0,pm);B(1.6,1.1,.08,0xcfd8dc,0,1.5,0,pm);B(1.2,.8,.02,0xffffff,0,1.5,.06,pm);var ptt=lbl('PERMISO DE TRABAJO EN CALIENTE',1.2,.2,'#0f2a4a','#fff',30);ptt.position.set(0,1.78,.075);pm.add(ptt);
+var s1=lbl('AUTORIZADO',1,.3,'#fff','#2e7d32',48);s1.position.set(0,1.4,.08);s1.visible=false;pm.add(s1);var s2=lbl('CERRADO',1,.3,'#fff','#0f2a4a',48);s2.position.set(0,1.4,.09);s2.visible=false;pm.add(s2);
+reg(pm,{n:'Permiso de Trabajo en Caliente (Hot Work Permit)',desc:'Documento que autoriza el trabajo tras verificar condiciones seguras; designa al Fire Watch.',use:'Se firma solo cuando el área fue inspeccionada, los combustibles retirados, la atmósfera medida, el extintor y el EPP verificados. Se cierra tras la inspección posterior.',risk:'Firmar sin verificar convierte el permiso en un trámite vacío y elimina la barrera administrativa de control.',acts:[['Firmar y autorizar el permiso','sign'],['Cerrar el permiso','close']]});
+/* ---------- soldadora ---------- */
+var wd=G(3,0,.5);B(.8,1.1,.6,0x1c4a7d,0,.55,0,wd,.5,.3);B(.5,.25,.02,0x263238,0,.8,.31,wd);var wl=B(.1,.1,.02,0x2e7d32,.18,.4,.31,wd);C(.06,.06,.04,0xe0e0e0,-.15,.4,.31,wd).rotation.x=Math.PI/2;
+var cab=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(2.6,.5,.8),new THREE.Vector3(2,.3,1.2),new THREE.Vector3(1.2,.4,.9),new THREE.Vector3(.5,.96,.3)]),30,.03,6),M(0x111111));scene.add(cab);C(.03,.03,.35,0xc62828,.45,.98,.28,null).rotation.z=1.2;
+reg(wd,{n:'Equipo de soldadura por arco',desc:'Fuente de soldadura con cable y porta-electrodo, conectada a tierra.',use:'Ejecutar solo con permiso firmado, área libre de combustibles, manta, extintor, EPP completo y Fire Watch presente.',risk:'Chispas, escoria, radiación UV y humos metálicos. Riesgo de descarga eléctrica si los cables están dañados.',acts:[['Ejecutar la soldadura','weld']]});
+/* ---------- gases ---------- */
+var gc=G(3.8,0,-3.6);B(1.1,.1,.7,0x37474f,0,.25,0,gc);C(.12,.12,1.3,0x1565c0,-.25,.95,0,gc,.4,.4);C(.12,.12,1.3,0xb71c1c,.25,.95,0,gc,.4,.4);C(.04,.04,.12,0xb0bec5,-.25,1.66,0,gc);C(.04,.04,.12,0xb0bec5,.25,1.66,0,gc);B(.6,.03,.03,0x999999,0,1.1,.13,gc);C(.12,.12,.06,0x222,-.45,.12,.3,gc).rotation.x=1.57;C(.12,.12,.06,0x222,.45,.12,.3,gc).rotation.x=1.57;
+reg(gc,{n:'Carro con cilindros de gases comprimidos',desc:'Cilindros de oxígeno y gas combustible (oxicorte) asegurados con cadena sobre carro.',use:'Mantener en posición vertical, encadenados, con capuchón al transportar y separados del área de chispas. Identificar el gas por etiqueta del proveedor.',risk:'Fuga de gas combustible o cilindro caído: incendio, explosión o proyectil. El oxígeno intensifica cualquier fuego.',acts:[]});
+/* ---------- Fire Watch ---------- */
+var fw=G(4.2,0,3);B(.9,.06,.6,0x8d6e63,0,.75,0,fw);B(.06,.75,.06,0x555,-.4,.37,0,fw);B(.06,.75,.06,0x555,.4,.37,0,fw);var fl2=lbl('FIRE WATCH',.8,.25,'#000','#f2c200',40);fl2.position.set(0,1.1,0);fw.add(fl2);B(.3,.04,.2,0x1c4a7d,.2,.81,0,fw);
+reg(fw,{n:'Puesto de Fire Watch (vigía de incendios)',desc:'Persona designada, con extintor y comunicación, que vigila chispas y focos durante y después del trabajo.',use:'Permanecer durante la tarea y realizar vigilancia posterior (referencia habitual: 30 min o lo indicado por el procedimiento), inspeccionando áreas adyacentes y ocultas.',risk:'Los incendios por trabajos en caliente suelen aparecer minutos u horas después, en puntos que nadie estaba mirando.',acts:[['Inspección posterior (30 min)','watch']]});
+var fp=person(0xff6f00,0xf2c200,false);fp.position.set(3.4,0,3);fp.rotation.y=Math.PI/2;fp.visible=false;scene.add(fp);
+/* ---------- fuego ---------- */
+var fire=G(-3,0,-1.3);B(.5,.2,.4,0xa1887f,0,.1,0,fire,1);var fc=[];[[0xff3d00,.28,.8,0],[0xff9800,.2,.6,.1],[0xffeb3b,.12,.4,-.1]].forEach(function(a){var m=new THREE.Mesh(new THREE.ConeGeometry(a[1],a[2],12),new THREE.MeshBasicMaterial({color:a[0],transparent:true,opacity:.85}));m.position.set(a[3],.2+a[2]/2,0);fire.add(m);fc.push(m);});var fli=new THREE.PointLight(0xff6a00,0,6);fli.position.set(-3,.8,-1.3);scene.add(fli);
+reg(fire,{n:'Conato de incendio (Clase A)',desc:'Escoria caliente cayó sobre un residuo de cartón fuera de la manta y generó fuego incipiente.',use:'Atacar con extintor PQS ABC: jalar pasador, apuntar a la base, presionar la palanca y barrer. Dar alarma y mantener ruta de salida.',risk:'Un conato crece en segundos. Si no puede controlarlo de inmediato, evacue y active el plan de emergencia.',acts:[]});
+fire.visible=false;
+/* ---------- partículas ---------- */
+function PS(col,size,n){var g=new THREE.BufferGeometry(),p=new Float32Array(n*3),v=[],l=[];for(var i=0;i<n;i++){p[i*3+1]=-50;v.push(new THREE.Vector3());l.push(0);}g.setAttribute('position',new THREE.BufferAttribute(p,3));var pt=new THREE.Points(g,new THREE.PointsMaterial({color:col,size:size}));pt.frustumCulled=false;scene.add(pt);var k=0;return{emit:function(o,vel,life){var i=k++%n;p[i*3]=o.x;p[i*3+1]=o.y;p[i*3+2]=o.z;v[i].copy(vel);l[i]=life;},upd:function(dt,gr){for(var i=0;i<n;i++){if(l[i]>0){l[i]-=dt;v[i].y-=gr*dt;p[i*3]+=v[i].x*dt;p[i*3+1]+=v[i].y*dt;p[i*3+2]+=v[i].z*dt;if(p[i*3+1]<.03){p[i*3+1]=.03;v[i].y*=-.35;v[i].x*=.6;v[i].z*=.6;}if(l[i]<=0)p[i*3+1]=-50;}}g.attributes.position.needsUpdate=true;}};}
+var sparks=PS(0xffa000,.09,160),spray=PS(0xffffff,.1,120);
+var wlight=new THREE.PointLight(0xffb060,0,7);wlight.position.set(0,1.4,0);scene.add(wlight);
+/* ---------- animación (tweens) ---------- */
+var tws=[];function tw(o,p,x,y,z,ms,cb){tws.push({o:o,p:p,a:o[p].clone(),b:new THREE.Vector3(x,y,z),t:0,d:ms||900,cb:cb});}
+/* ---------- estado ---------- */
+var STEPS=[
+{k:'retire',t:'Retirar los 3 combustibles del área',n:3,ok:'Correcto: se eliminó el combustible antes de iniciar. Eliminar el peligro es la primera opción de la jerarquía de controles.'},
+{k:'measure',t:'Medir la atmósfera con el detector',ok:'Correcto: LIE 0 % · O₂ 20,9 % · CO 0 ppm. La atmósfera se verifica cuando ya no hay fuentes de vapor.'},
+{k:'delimit',t:'Delimitar y señalizar el área',ok:'Correcto: el perímetro impide que personas ajenas ingresen a la zona de chispas y radiación.'},
+{k:'cover',t:'Cubrir piso y aberturas con manta ignífuga',ok:'Correcto: la manta protege superficies y rendijas del radio de chispas.'},
+{k:'position',t:'Colocar el extintor junto al área',ok:'Correcto: el extintor debe estar listo y accesible ANTES de iniciar el trabajo.'},
+{k:'ppe',t:'Colocarse el EPP completo',ok:'Correcto: careta, guantes, ropa ignífuga y botas protegen contra quemaduras y radiación.'},
+{k:'sign',t:'Firmar el Permiso de Trabajo en Caliente',ok:'Correcto: con todas las condiciones verificadas se autoriza el trabajo y se designa al Fire Watch.'},
+{k:'weld',t:'Ejecutar la soldadura',ok:'Soldadura terminada. Observe: ¡las chispas pueden causar fuego en puntos inesperados!'},
+{k:'extinguish',t:'Controlar el conato con el extintor',ok:'Correcto: el fuego incipiente se controló a tiempo gracias al extintor posicionado.'},
+{k:'watch',t:'Fire Watch: inspección posterior',ok:'Correcto: tras 30 min de vigilancia no se detectan brasas ni puntos calientes.'},
+{k:'close',t:'Cerrar el permiso',ok:'Permiso cerrado. Trabajo finalizado de forma segura.'}];
+var DANGER={measure:'Lectura peligrosa: LIE 38 % por vapores de solvente. No continúe.',weld:'BLOQUEADO: no se suelda sin área segura, extintor, EPP y permiso firmado.',sign:'No se firma un permiso sin verificar todas las condiciones.',extinguish:'No hay fuego que apagar.',ppe:'Falta preparar el área antes de equiparse y empezar.',watch:'La vigilancia posterior ocurre después de la soldadura.',close:'El permiso se cierra solo después de la inspección posterior.'};
+var KI={};STEPS.forEach(function(s,i){KI[s.k]=i;});
+var cur=0,cnt=0,errs=0,busy=false,sel=null,hov=null,flash=null,T0=Date.now();
+var $=function(i){return document.getElementById(i);};
+function toast(m,c,ms){var t=$('toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},ms||4200);}
+function ui(){var h='';STEPS.forEach(function(s,i){h+='<li class="'+(i<cur?'ok':i==cur?'on':'')+'">'+s.t+(i==cur&&s.n?' ('+cnt+'/'+s.n+')':'')+'</li>';});$('sl').innerHTML=h;var p=Math.round(cur/STEPS.length*100);$('pgb').style.width=p+'%';$('pgt').textContent='Progreso '+p+' % · Errores: '+errs;$('task').textContent=cur<STEPS.length?'Paso '+(cur+1)+'/'+STEPS.length+': '+STEPS[cur].t:'Práctica completada';}
+function em(g){var hx=flash&&flash.g===g?flash.c:g===sel?0x1a3a7a:g===hov?0x2a6ad0:0;g.traverse(function(m){if(m.isMesh&&m.material.emissive&&m!==scr&&m.material.emissiveIntensity!==undefined)m.material.emissive.setHex(hx);});}
+function fl3(g,c){flash={g:g,c:c};em(g);setTimeout(function(){flash=null;em(g);},700);}
+function showInfo(g){var d=g.userData;var h='<h2>'+d.n+'</h2><h4>Descripción</h4>'+d.desc+'<h4>Uso correcto</h4>'+d.use+'<div class="risk"><b>⚠ Riesgos y seguridad:</b> '+d.risk+'</div>';d.acts.forEach(function(a,i){h+='<button class="act" data-i="'+i+'">▶ '+a[0]+'</button>';});if(!d.acts.length)h+='<p style="color:#7a8794;margin-top:12px">Objeto informativo: no requiere acción en esta práctica.</p>';$('ib').innerHTML=h;var bs=$('ib').querySelectorAll('.act');for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){act(d.acts[+b.dataset.i][1],g);};})(bs[i]);}
+function select(g){var o=sel;sel=g;if(o)em(o);if(g){em(g);showInfo(g);}}
+function adv(){cur++;cnt=0;ui();if(cur>=STEPS.length)finish();}
+function act(k,g){if(busy){toast('Hay una acción en curso…','inf',1500);return;}
+ if(cur>=STEPS.length)return;
+ var s=STEPS[cur];
+ if(k!==s.k){errs++;fl3(g,0xc62828);var past=KI[k]<cur;toast((past?'Este paso ya fue completado. ':'✖ Orden incorrecto. '+(DANGER[k]||'Todavía no corresponde esta acción.')+' ')+'Paso actual: '+s.t+'.','bad',5200);ui();return;}
+ if(k==='retire'){if(g.userData.done){toast('Este combustible ya fue retirado.','inf');return;}g.userData.done=true;cnt++;var ix=cnt-1;tw(g,'position',[-9,-8,-10][ix],0,[5,6.3,6.3][ix],1400);fl3(g,0x2e7d32);if(cnt<s.n){toast('✔ Combustible retirado ('+cnt+'/'+s.n+').','ok',2200);ui();return;}}
+ if(k==='measure'){scr.material.color.setHex(0x2e7d32);scr.material.emissive.setHex(0x2e7d32);}
+ if(k==='delimit'){var tg=[[-4.6,-3],[4.6,-3],[4.6,4],[-4.6,4]];cn.forEach(function(c,i){tw(c,'position',tg[i][0]-cones.position.x,0,tg[i][1]-cones.position.z,1400);});setTimeout(function(){tapes.forEach(function(t){t.visible=true;});},1400);}
+ if(k==='cover'){bl.visible=false;bf.visible=true;tw(bf,'scale',1,1,1,1000);}
+ if(k==='position'){tw(ext,'position',-2.2,0,-1.9,1300);}
+ if(k==='ppe'){wp.visible=true;}
+ if(k==='sign'){s1.visible=true;fp.visible=true;}
+ if(k==='weld'){busy=true;wl.material.color.setHex(0xffb300);var t0=Date.now();wd.userData.weldT=t0;setTimeout(function(){busy=false;wd.userData.weldT=0;wlight.intensity=0;seam.visible=true;fire.visible=true;fli.intensity=1.2;wl.material.color.setHex(0x2e7d32);toast('🔥 ¡CONATO DE INCENDIO detectado por el Fire Watch! Use el extintor.','bad',6000);adv();},4000);toast('Soldando… observe las chispas y la zona.','inf',3800);fl3(g,0x2e7d32);return;}
+ if(k==='extinguish'){busy=true;ext.userData.spT=Date.now();setTimeout(function(){busy=false;ext.userData.spT=0;tw(fire,'scale',.01,.01,.01,500,function(){fire.visible=false;});fli.intensity=0;toast('✔ '+s.ok,'ok',5200);adv();},1800);return;}
+ if(k==='close'){s1.visible=false;s2.visible=true;}
+ fl3(g,0x2e7d32);toast('✔ '+s.ok,'ok',5200);adv();}
+function finish(){var sec=Math.round((Date.now()-T0)/1000);$('eb').innerHTML='<h2 style="margin-top:0;color:#0f2a4a">✅ Práctica completada</h2><p>Completó los '+STEPS.length+' pasos del permiso de trabajo en caliente.</p><p><b>Errores de secuencia:</b> '+errs+'<br><b>Tiempo:</b> '+Math.floor(sec/60)+' min '+sec%60+' s</p><p>'+(errs===0?'Excelente: ejecutó la secuencia sin errores.':'Revise los pasos donde cometió errores y repita la práctica.')+'</p><button class="act" id="e1">Reiniciar simulación</button><button class="act" id="e2" style="background:#607d8b">Seguir explorando</button>';$('end').style.display='flex';$('e1').onclick=reset;$('e2').onclick=function(){$('end').style.display='none';};}
+function reset(){location.reload();}
+/* ---------- entrada: hover / clic / doble clic ---------- */
+var rc=new THREE.Raycaster(),mo=new THREE.Vector2(),dn=null,el=renderer.domElement;
+function vis(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}
+function pick(e){var r=el.getBoundingClientRect();mo.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mo,camera);var ms=[];objs.forEach(function(g){if(vis(g))g.traverse(function(m){if(m.isMesh){m.userData.own=g;ms.push(m);}});});var h=rc.intersectObjects(ms,false);return h.length?h[0].object.userData.own:null;}
+el.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};});
+el.addEventListener('pointermove',function(e){if(e.buttons)return;var g=pick(e);if(g!==hov){var o=hov;hov=g;if(o)em(o);if(g)em(g);el.style.cursor=g?'pointer':'default';}});
+el.addEventListener('pointerup',function(e){if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<5&&e.button===0){var g=pick(e);if(g)select(g);}dn=null;});
+el.addEventListener('dblclick',function(e){var g=pick(e);if(g){var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);tw(ctl,'target',c.x,c.y,c.z,700);}});
+window.addEventListener('keydown',function(e){if(e.key==='r'||e.key==='R')camReset();if(e.key==='Escape'){select(null);$('ib').innerHTML='<p>Seleccione un objeto de la escena.</p>';}});
+function camReset(){tw(camera,'position',HOME.x,HOME.y,HOME.z,800);tw(ctl,'target',HT.x,HT.y,HT.z,800);}
+$('rc').onclick=camReset;$('rs').onclick=reset;
+function resize(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+/* ---------- bucle ---------- */
+var clk=new THREE.Clock(),V=new THREE.Vector3(),tmin=new THREE.Vector3(-14,0,-7),tmax=new THREE.Vector3(14,3,9);
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05),tm=clk.elapsedTime;
+ for(var i=tws.length-1;i>=0;i--){var w=tws[i];w.t+=dt*1000;var k=Math.min(1,w.t/w.d),e=k*k*(3-2*k);w.o[w.p].lerpVectors(w.a,w.b,e);if(k>=1){tws.splice(i,1);if(w.cb)w.cb();}}
+ if(wd.userData.weldT){for(var j=0;j<5;j++)sparks.emit(V.set(0,1.12,0),new THREE.Vector3((Math.random()-.5)*5,1+Math.random()*3.5,(Math.random()-.5)*5),1.3);wlight.intensity=2+Math.random()*3;}
+ if(ext.userData.spT){var n=new THREE.Vector3();ext.localToWorld(n.set(.35,.5,.05));var d=new THREE.Vector3(-3-n.x,.2-n.y,-1.3-n.z).normalize().multiplyScalar(3.2);for(var j=0;j<4;j++)spray.emit(n,new THREE.Vector3(d.x+(Math.random()-.5),d.y+Math.random()*.6,d.z+(Math.random()-.5)),.6);}
+ sparks.upd(dt,9);spray.upd(dt,1);
+ if(fire.visible){fc.forEach(function(c,i){c.scale.y=1+.25*Math.sin(tm*12+i*2);c.scale.x=1+.1*Math.sin(tm*9+i);});if(fli.intensity>0)fli.intensity=1+.4*Math.sin(tm*14);}
+ ctl.target.clamp(tmin,tmax);ctl.update();renderer.render(scene,camera);}
+resize();ui();loop();
+})();
+</script></body></html>

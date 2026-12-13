@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFOSET · Simulador 3D · Uso de Extintores - Seguridad contra Incendios</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1d2733;background:#eef1f5;overflow:hidden}
+#top{background:#0f2a4a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#top b.logo{font-size:20px;letter-spacing:2px}#top .c{flex:1;min-width:200px}#top .c small{display:block;opacity:.75}
+#pg{width:220px}#pg div{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}#pg i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .4s}
+#app{flex:1;display:flex;min-height:0}
+#steps{width:270px;background:#fff;border-right:1px solid #d5dbe3;padding:12px;overflow:auto}
+#steps h3,#info h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5b6b7d}
+#steps ol{margin:0;padding-left:20px;font-size:13px}#steps li{margin:5px 0;color:#7a8794}#steps li.on{color:#0f2a4a;font-weight:600}#steps li.ok{color:#2e7d32;text-decoration:line-through}
+#cv{flex:1;position:relative;min-width:0}#cv canvas{display:block}
+#info{width:330px;background:#fff;border-left:1px solid #d5dbe3;padding:14px;overflow:auto}
+#info h2{margin:0 0 6px;font-size:18px;color:#0f2a4a}#info h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;color:#5b6b7d}
+.risk{background:#fff3e0;border-left:4px solid #e65100;padding:8px;margin-top:12px;border-radius:3px;color:#7a2e00}
+.act{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:5px;background:#0f2a4a;color:#fff;font-size:14px;cursor:pointer;text-align:left}.act:hover{background:#1c4a7d}
+#bot{background:#fff;border-top:1px solid #d5dbe3;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#5b6b7d}
+#bot .t{flex:1;min-width:220px}#bot button{padding:7px 12px;border:1px solid #0f2a4a;background:#fff;color:#0f2a4a;border-radius:5px;cursor:pointer;font-weight:600}#bot button:hover{background:#0f2a4a;color:#fff}
+#task{font-weight:700;color:#0f2a4a}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:600px;padding:12px 18px;border-radius:6px;color:#fff;font-weight:600;box-shadow:0 4px 16px #0004;display:none;z-index:5}
+#toast.ok{background:#2e7d32}#toast.bad{background:#c62828}#toast.inf{background:#0f2a4a}
+#end{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#end div{background:#fff;padding:28px;border-radius:10px;max-width:440px}
+.nogl{padding:40px;color:#c62828;font-size:16px}
+@media(max-width:900px){#app{flex-direction:column}#steps{display:none}#info{width:auto;max-height:38vh;border-left:0;border-top:1px solid #d5dbe3}#pg{width:100%}}
+</style></head><body>
+<div id="top"><b class="logo">INFOSET</b><div class="c"><b>Uso de Extintores - Seguridad contra Incendios</b><small>Práctica: Respuesta ante conatos de incendio (Clases A, B y C) y decisión de evacuar</small></div><div id="pg"><small id="pgt">Progreso 0 %</small><div><i id="pgb"></i></div></div></div>
+<div id="app"><div id="steps"><h3>Secuencia de la práctica</h3><ol id="sl"></ol></div><div id="cv"></div>
+<div id="info"><h3>Información del objeto</h3><div id="ib"><p>Haga clic en cualquier objeto resaltado para ver su descripción, uso correcto y riesgos. Luego ejecute la acción correspondiente en el orden correcto. Empiece por inspeccionar los extintores de la pared.</p></div></div></div>
+<div id="bot"><div class="t"><span id="task"></span><br>Mouse: izq. = rotar · rueda = zoom · der. = mover · doble clic = enfocar objeto</div><button id="rc">RESET CAMERA</button><button id="rs">REINICIAR SIMULACIÓN</button></div>
+<div id="toast"></div><div id="end"><div id="eb"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('cv');
+if(typeof THREE==='undefined'||!THREE.OrbitControls){cv.innerHTML='<div class="nogl">No se pudo cargar Three.js. Verifique su conexión a Internet (CDN jsdelivr) y recargue la página.</div>';return;}
+var renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){cv.innerHTML='<div class="nogl">WebGL no está disponible en este navegador o equipo. Active la aceleración por hardware o use Chrome/Edge/Firefox actualizados.</div>';return;}
+renderer.shadowMap.enabled=true;cv.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0xdde4ec);scene.fog=new THREE.Fog(0xdde4ec,28,52);
+var camera=new THREE.PerspectiveCamera(50,1,.1,100),HOME=new THREE.Vector3(2,8,14),HT=new THREE.Vector3(0,.8,-1);
+camera.position.copy(HOME);
+var ctl=new THREE.OrbitControls(camera,renderer.domElement);ctl.target.copy(HT);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=2;ctl.maxDistance=28;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.75));
+var sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);var sc=sun.shadow.camera;sc.left=-15;sc.right=15;sc.top=11;sc.bottom=-11;scene.add(sun);
+/* ---------- helpers ---------- */
+function M(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r,metalness:m||0});}
+function B(w,h,d,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function C(rt,rb,h,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function G(x,y,z){var g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;}
+function lbl(t,w,h,fg,bg,px){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);var f=Math.min(c.height*.62,px*2);x.font='bold '+f+'px Arial';while(x.measureText(t).width>c.width*.9&&f>8){f-=2;x.font='bold '+f+'px Arial';}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(t,c.width/2,c.height/2+f*.04);var tx=new THREE.CanvasTexture(c);tx.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));}
+function person(torso,hel){var g=new THREE.Group();B(.16,.8,.2,0x2b3a55,-.11,.4,0,g);B(.16,.8,.2,0x2b3a55,.11,.4,0,g);B(.45,.6,.26,torso,0,1.1,0,g);var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(0,1.58,0);g.add(h);var hh=new THREE.Mesh(new THREE.SphereGeometry(.18,16,10,0,6.3,0,1.5),M(hel));hh.position.set(0,1.62,0);g.add(hh);return g;}
+var objs=[];
+function reg(g,d){g.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(g),s=new THREE.Vector3(),c=new THREE.Vector3();b.getSize(s);b.getCenter(c);var h=new THREE.Mesh(new THREE.BoxGeometry(s.x+.3,s.y+.3,s.z+.3),new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c).sub(g.position);g.add(h);g.userData=d;objs.push(g);return g;}
+/* ---------- entorno ---------- */
+B(28,.2,18,0xb9bfc7,0,-.1,0,null,.9);B(28,5,.3,0xeef1f5,0,2.5,-6.2);B(.3,5,18,0xe6eaef,-14,2.5,0);
+var bn=lbl('ÁREA DE ALMACÉN Y TALLER · RESPUESTA ANTE INCENDIOS',9,.9,'#fff','#0f2a4a',26);bn.position.set(0,3.9,-5.93);scene.add(bn);
+var es=lbl('EXTINTORES',1.6,.35,'#fff','#c62828',30);es.position.set(0,1.95,-5.93);scene.add(es);
+/* posiciones de ataque (círculos amarillos) */
+var ST={A:[-6,0,-.8],B:[1.5,0,3.7],C:[7,0,-3.5]};
+for(var k in ST){var d=C(.55,.55,.02,0xf2c200,ST[k][0],.01,ST[k][2]);d.castShadow=false;}
+var pl=lbl('POSICIÓN',.9,.3,'#000','#f2c200',30);
+/* ---------- extintores ---------- */
+var EX={};
+function mkExt(id,n,col,lc,lt,x,d){var g=G(x,.5,-5.8);B(.5,.08,.04,0x333,0,.45,-.16,g);C(.14,.14,.6,col,0,.3,0,g,.35,.3);C(.07,.14,.08,col,0,.64,0,g);C(.05,.05,.1,0x222,0,.72,0,g);B(.2,.03,.05,0x222,0,.79,.02,g);B(.2,.03,.05,0x222,0,.83,-.04,g);
+var pin=new THREE.Mesh(new THREE.TorusGeometry(.03,.008,6,12),M(0xd4af37,.3,.8));pin.position.set(0,.76,.07);g.add(pin);
+var noz=C(.015,.02,.3,0x111,0,.68,.2,g);noz.rotation.x=Math.PI/2;if(id==='co2'){var hn=C(.07,.02,.2,0x111,0,.68,.33,g);hn.rotation.x=Math.PI/2;}
+var tip=new THREE.Object3D();tip.position.set(0,.68,id==='co2'?.45:.36);g.add(tip);
+var lb=lbl(lt,.25,.14,'#000',lc,22);lb.position.set(0,.33,.141);g.add(lb);
+var gg=null;if(id!=='co2'){gg=C(.04,.04,.025,0x9e9e9e,.1,.74,0,g);gg.rotation.x=Math.PI/2;gg.userData.noEm=true;}
+d.id=id;d.n=n;d.pin=pin;d.gg=gg;d.tip=tip;d.home=[x,.5,-5.8];d.acts=[['Inspeccionar: '+(gg?'manómetro, pasador y sello':'peso, pasador y sello'),'inspect',function(g){return held!==g;}],['Tomar este extintor y llevarlo al fuego','take',function(g){return !held;}],['Jalar el pasador de seguridad','pull',function(g){return held===g;}],['Apuntar a la base del fuego','aim',function(g){return held===g;}],['Apretar la palanca','squeeze',function(g){return held===g;}],['Barrer de lado a lado','sweep',function(g){return held===g;}],['Aplicar técnica P.A.S.S. completa','pass',function(g){return held===g;}]];
+reg(g,d);EX[id]=g;return g;}
+mkExt('water','Extintor de agua',0xb0bec5,'#1565c0','AGUA',-1.4,{desc:'Cilindro de presión permanente con manómetro, palanca, pasador de seguridad con sello, manguera y boquilla. Agente: agua.',use:'Indicado para Clase A (madera, papel, cartón, telas). Enfría el material. Inspección mensual: ubicación, manómetro en zona verde, pasador y sello, cilindro, manguera y etiqueta.',risk:'NO usar en Clase B (dispersa el líquido inflamable) ni en equipos eléctricos energizados (conduce electricidad).'});
+mkExt('co2','Extintor de dióxido de carbono (CO₂)',0x263238,'#9e9e9e','CO₂',0,{desc:'Cilindro con cuerno difusor. No tiene manómetro: su estado se controla por peso. Agente no conductor que sofoca el fuego.',use:'Indicado para Clase B (líquidos inflamables) y Clase C (equipos eléctricos). Ideal en oficinas y equipos sensibles. Se verifica el peso en la inspección.',risk:'No tocar la boquilla/cuerno: las bajas temperaturas pueden causar lesiones por congelación. No indicado para Clase A según el curso.'});
+mkExt('abc','Extintor de polvo químico seco (PQS) ABC',0xc62828,'#ffeb3b','PQS ABC',1.4,{desc:'Cilindro con manómetro, palanca, pasador con sello, manguera y boquilla. Agente: polvo químico seco multipropósito.',use:'Multipropósito para Clases A, B y C: opción práctica ante riesgos combinados. Debe usarse a 1–3 m del fuego, dirigido a la base, con ruta de escape a la espalda.',risk:'Al descargar, el polvo reduce la visibilidad: no avance a ciegas y no se acerque en exceso al fuego.'});
+/* ---------- alarma, puerta, punto de reunión, cartel ---------- */
+var al=G(2.8,0,-5.85);B(.4,.5,.12,0xc62828,0,1.4,0,al);var alt=lbl('ALARMA',.36,.14,'#fff','#8e0000',22);alt.position.set(0,1.52,.065);al.add(alt);C(.06,.06,.05,0xeeeeee,0,1.3,.08,al).rotation.x=Math.PI/2;var alm=B(.14,.06,.1,0x555,0,1.66,0,al);alm.userData.noEm=true;
+reg(al,{n:'Pulsador de alarma contra incendios',desc:'Pulsador manual que activa el sistema de alarma del establecimiento.',use:'Es la PRIMERA acción al detectar un incendio: da la alarma para que todos inicien los procedimientos de emergencia o se preparen para evacuar.',risk:'Retrasar la alarma deja a otras personas sin aviso mientras el fuego crece.',acts:[['Activar la alarma','alarm']]});
+var dr=G(10.5,0,-5.88);B(1.4,2.4,.12,0x2e7d32,0,1.2,0,dr);B(1.6,.12,.14,0x1b5e20,0,2.46,0,dr);var dt=lbl('SALIDA',1.2,.4,'#fff','#1b5e20',40);dt.position.set(0,2.8,0);dr.add(dt);var dh=lbl('SALIDA',1.2,.4,'#fff','#2e7d32',40);dh.position.set(0,1.2,.07);dr.add(dh);
+reg(dr,{n:'Salida de emergencia / ruta de evacuación',desc:'Puerta señalizada que conduce al punto de reunión por una ruta libre.',use:'Si el fuego no es incipiente o no se puede controlar con seguridad: evacuar de inmediato, ordenadamente, sin correr, sin ascensores, sin regresar por objetos personales.',risk:'Priorice siempre la vida humana. Con humo: desplácese agachado y no abra puertas calientes.',acts:[['Evacuar por la ruta señalizada','evacuate']]});
+var pr=G(10,0,5.5);C(.04,.04,2.4,0x555,0,1.2,0,pr);B(1.6,.7,.06,0x2e7d32,0,2.2,0,pr);var pt=lbl('PUNTO DE REUNIÓN',1.5,.6,'#fff','#2e7d32',34);pt.position.set(0,2.2,.04);pr.add(pt);var pf=C(1.2,1.2,.02,0x66bb6a,0,.01,0,pr);pf.castShadow=false;
+reg(pr,{n:'Punto de reunión',desc:'Zona exterior segura, definida previamente en el plan de emergencia.',use:'Reunirse aquí, verificar que todos estén presentes e informar a los responsables o servicios de emergencia: ubicación y características del incendio.',risk:'No regrese al edificio hasta que lo autorice el personal responsable.',acts:[['Informar a responsables y servicios de emergencia','report']]});
+var ch=G(-9.5,0,-5.9);B(3.6,1.8,.06,0xffffff,0,2,0,ch);var cht=lbl('CLASES DE FUEGO',3.2,.3,'#fff','#0f2a4a',30);cht.position.set(0,2.75,.04);ch.add(cht);
+[['A',0x2e7d32],['B',0xc62828],['C',0x1565c0],['D',0xf2c200],['K',0x212121]].forEach(function(a,i){var l=lbl(a[0],.5,.5,a[0]==='D'?'#000':'#fff','#'+('000000'+a[1].toString(16)).slice(-6),60);l.position.set(-1.3+i*.65,2.1,.04);ch.add(l);});
+reg(ch,{n:'Cartel de clases de fuego',desc:'Clase A: sólidos (madera, papel, cartón, telas). B: líquidos inflamables (gasolina, aceites, pinturas, solventes). C: equipos eléctricos energizados. D: metales combustibles (magnesio, sodio, aluminio en polvo). K: aceites y grasas de cocina.',use:'Identifique la clase de fuego ANTES de elegir el extintor. Clase A: agua, espuma o PQS. B: espuma, PQS o CO₂. C: CO₂ o PQS. D y K: agentes especiales.',risk:'Un agente equivocado puede ser ineficaz o peligroso: agua sobre líquidos inflamables o equipos energizados agrava la situación.',acts:[]});
+/* ---------- fuegos ---------- */
+var F={},active=null,fli=new THREE.PointLight(0xff6a00,0,8);scene.add(fli);
+function flames(g,list,fl){list.forEach(function(a,i){var cols=[0xff3d00,0xff9800,0xffeb3b],m=new THREE.Mesh(new THREE.ConeGeometry(a[3],a[4],12),new THREE.MeshBasicMaterial({color:cols[i%3],transparent:true,opacity:.85}));m.position.set(a[0],a[1]+a[4]/2,a[2]);m.visible=false;g.add(m);fl.push(m);});}
+function mkFire(key,g,pos,fl,d,ok,bad,msg){var f={g:g,pos:pos,fl:fl,level:0,lit:false,ok:ok,bad:bad,msg:msg,ash:null};F[key]=f;return f;}
+/* A: papelera con cartón */
+var ga=G(-6,0,-3.2);B(1.8,.08,.9,0x8d6e63,-1.3,.75,-1.4,ga);B(.08,.75,.8,0x6d4c41,-2.1,.37,-1.4,ga);B(.08,.75,.8,0x6d4c41,-.5,.37,-1.4,ga);C(.3,.25,.6,0x607d8b,0,.3,0,ga);B(.3,.2,.3,0xb08d57,0,.65,0,ga,.95);B(.25,.05,.25,0xeeeeee,.1,.78,.05,ga);
+var fa=[];flames(ga,[[0,.7,0,.22,.7],[.08,.7,0,.15,.55],[-.08,.7,.05,.1,.4]],fa);
+reg(ga,{n:'Papelera con papel y cartón',desc:'Material sólido combustible (Clase A) junto a un escritorio. Si se enciende: fuego incipiente del tamaño de un cesto.',use:'Fuego Clase A: se controla enfriando. Use agua o PQS ABC desde 1–3 m, con la salida a su espalda.',risk:'Un fuego pequeño crece rápido; si se expande o genera mucho humo, no lo ataque: evacúe.',acts:[['Evaluar el fuego (clase, tamaño, ruta de escape)','assess',function(){return true;}],['Verificar extinción y riesgo de reignición','verify',function(){return true;}]]});
+mkFire('A',ga,[-6,0,-3.2],fa,0,['water','abc'],{co2:'El CO₂ no figura entre los agentes recomendados para Clase A (agua, espuma o PQS).'},'🔥 Fuego Clase A (papel y cartón). Tamaño: como un cesto = INCIPIENTE. Ruta de escape libre → es seguro usar extintor.');
+/* B: bandeja con solvente */
+var gb=G(1.5,0,1.5);B(1.1,.1,1.1,0x37474f,0,.05,0,gb,.5,.5);B(1,.04,1,0x1a1a1a,0,.1,0,gb,.1);C(.15,.15,.3,0xd9691a,.9,.15,.7,gb);C(.15,.15,.3,0xd9691a,-.9,.15,.8,gb);
+var fb=[];flames(gb,[[0,.1,0,.3,.7],[.3,.1,.2,.2,.55],[-.3,.1,-.2,.2,.6],[.2,.1,-.3,.15,.45],[-.25,.1,.25,.15,.4]],fb);
+reg(gb,{n:'Bandeja con solvente',desc:'Líquido inflamable (Clase B) derramado en una bandeja metálica.',use:'Fuego Clase B: use espuma, PQS o CO₂. Aplique con descarga controlada para no dispersar el líquido.',risk:'NO usar agua: dispersa el líquido y aumenta la superficie del fuego. Los vapores se propagan con rapidez.',acts:[['Evaluar el fuego (clase, tamaño, ruta de escape)','assess',function(){return true;}],['Verificar extinción y riesgo de reignición','verify',function(){return true;}]]});
+mkFire('B',gb,[1.5,0,1.5],fb,0,['co2','abc'],{water:'PELIGRO: el agua dispersa el líquido inflamable y aumenta la superficie del fuego en una Clase B.'},'🔥 Fuego Clase B (líquido inflamable). Tamaño pequeño = INCIPIENTE. Ruta de escape libre → se puede actuar. Prohibido usar agua.');
+/* C: tablero eléctrico */
+var gc=G(7,0,-5.7);B(1.3,1.9,.4,0x78909c,0,.95,0,gc,.5,.4);B(1.1,1.7,.02,0x607d8b,0,.95,.21,gc);for(var i=0;i<6;i++)B(.12,.1,.03,i%2?0x222:0x9e9e9e,-.35+(i%3)*.35,1.4-Math.floor(i/3)*.3,.23,gc);var cl=lbl('TABLERO ELÉCTRICO',.9,.2,'#000','#f2c200',26);cl.position.set(0,1.75,.225);gc.add(cl);
+var fc=[];flames(gc,[[.3,.8,.3,.2,.55],[.35,.8,.3,.13,.4],[.2,.8,.3,.09,.3]],fc);
+reg(gc,{n:'Tablero eléctrico energizado',desc:'Equipo eléctrico (Clase C) con cables y breakers. Si se enciende hay riesgo de descarga.',use:'Fuego Clase C: use CO₂ o PQS (no conductores). Si es seguro, interrumpa la energía. Tras cortar la energía puede comportarse como Clase A o B.',risk:'NO usar agua ni espuma con el equipo energizado: riesgo de descarga eléctrica.',acts:[['Evaluar el fuego (clase, tamaño, ruta de escape)','assess',function(){return true;}],['Verificar extinción y riesgo de reignición','verify',function(){return true;}]]});
+mkFire('C',gc,[7,.8,-5.4],fc,0,['co2','abc'],{water:'PELIGRO: el agua conduce la electricidad; riesgo de descarga en un equipo energizado (Clase C).'},'🔥 Fuego Clase C (equipo eléctrico energizado). Incipiente, ruta libre → use un agente NO conductor (CO₂ o PQS).');
+/* G: incendio grande */
+var gg2=G(-8,0,3.5);for(var i=0;i<3;i++)for(var j=0;j<2;j++)B(1.4,.15,1.1,0xb07d3f,j*1.5,.1+i*.3,0,gg2,.95);for(var i=0;i<4;i++)B(.7,.6,.6,0xb08d57,-.2+i*.55,1.2+(i%2)*.4,.1,gg2,.95);
+var fg=[];flames(gg2,[[0,.8,0,.8,2.4],[.9,.8,0,.7,2.2],[1.4,.8,.1,.6,2],[.4,1.2,0,.6,1.8],[-.3,.8,.1,.5,1.6],[1.1,1.3,0,.5,1.5]],fg);
+reg(gg2,{n:'Incendio de gran magnitud (almacén)',desc:'Fuego que ya involucra gran cantidad de material, se propaga rápido y genera mucho humo: NO es incipiente.',use:'No intente apagarlo. Dé la alarma, evacúe por la ruta señalizada al punto de reunión e informe a los servicios de emergencia.',risk:'Humo y gases tóxicos pueden causar pérdida de conciencia en minutos. Un extintor portátil solo sirve para fuegos incipientes.',acts:[]});
+mkFire('G',gg2,[-6.6,.5,3.5],fg,0,[],{},'');
+var smoke=[];for(var i=0;i<8;i++){var s=new THREE.Mesh(new THREE.SphereGeometry(.6,10,8),new THREE.MeshBasicMaterial({color:0x333333,transparent:true,opacity:.35}));s.visible=false;s.userData.o=i/8;scene.add(s);smoke.push(s);}
+/* anillo de puntería y operador */
+var ring=new THREE.Mesh(new THREE.RingGeometry(.25,.35,24),new THREE.MeshBasicMaterial({color:0xc62828,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+var op=person(0x1c4a7d,0xf2c200);op.visible=false;scene.add(op);
+var crowd=[0xe65100,0x6d4c41,0x00796b].map(function(c,i){var p=person(c,0xffffff);p.position.set(-1+i,0,1+i*.4);p.visible=false;scene.add(p);return p;});
+/* partículas */
+function PS(col,size,n){var g=new THREE.BufferGeometry(),p=new Float32Array(n*3),v=[],l=[];for(var i=0;i<n;i++){p[i*3+1]=-50;v.push(new THREE.Vector3());l.push(0);}g.setAttribute('position',new THREE.BufferAttribute(p,3));var pt=new THREE.Points(g,new THREE.PointsMaterial({color:col,size:size}));pt.frustumCulled=false;scene.add(pt);var k=0;return{emit:function(o,vel,life){var i=k++%n;p[i*3]=o.x;p[i*3+1]=o.y;p[i*3+2]=o.z;v[i].copy(vel);l[i]=life;},upd:function(dt,gr){for(var i=0;i<n;i++){if(l[i]>0){l[i]-=dt;v[i].y-=gr*dt;p[i*3]+=v[i].x*dt;p[i*3+1]+=v[i].y*dt;p[i*3+2]+=v[i].z*dt;if(p[i*3+1]<.03){p[i*3+1]=.03;v[i].y*=-.3;v[i].x*=.6;v[i].z*=.6;}if(l[i]<=0)p[i*3+1]=-50;}}g.attributes.position.needsUpdate=true;}};}
+var SP={water:PS(0x8ecbff,.1,140),co2:PS(0xffffff,.13,140),abc:PS(0xfff3d0,.11,140)};
+var tws=[];function tw(o,p,x,y,z,ms,cb){tws.push({o:o,p:p,a:o[p].clone(),b:new THREE.Vector3(x,y,z),t:0,d:ms||900,cb:cb});}
+/* ---------- estado y pasos ---------- */
+var held=null,spr=null,busy=false,cur=0,cnt=0,errs=0,sel=null,hov=null,flash=null,T0=Date.now(),alarmOn=false;
+var $=function(i){return document.getElementById(i);};
+function ignite(k){var f=F[k];f.lit=true;f.level=1;active=k;f.fl.forEach(function(m){m.visible=true;});fli.position.set(f.pos[0],f.pos[1]+.8,f.pos[2]);fli.intensity=1.3;if(k==='G')smoke.forEach(function(s){s.visible=true;});}
+function fsteps(k,full,nm){var a=[{k:'assess',f:k,t:'Evaluar el fuego de '+nm,enter:k==='A'?null:function(){ignite(k);setTimeout(function(){toast('🔥 ¡Nuevo fuego detectado: '+nm+'!','bad',4000);},1800);},ok:F[k].msg},
+{k:'take',f:k,t:'Elegir el extintor correcto y llevarlo al fuego',chk:function(g){return F[k].bad[g.userData.id]||null;},ok:'Correcto: el agente es adecuado para este fuego. Quedó a 1–3 m, con la salida a su espalda.'}];
+if(full)a.push({k:'pull',f:k,t:'P — Jalar el pasador de seguridad',ok:'Correcto: el pasador bloquea la palanca; hay que retirarlo por completo antes de accionar.'},{k:'aim',f:k,t:'A — Apuntar a la BASE del fuego',ok:'Correcto: se ataca la base, donde está el combustible, no las llamas.'},{k:'squeeze',f:k,t:'S — Apretar la palanca',ok:'Correcto: descarga controlada y constante; el fuego empieza a ceder.'},{k:'sweep',f:k,t:'S — Barrer de lado a lado',ok:'Correcto: el barrido cubre toda la base y se avanza a medida que el fuego baja.'});
+else a.push({k:'pass',f:k,t:'Aplicar la técnica P.A.S.S. completa',ok:'Correcto: Jalar, Apuntar, Apretar y Barrer en orden desde 1–3 m.'});
+a.push({k:'verify',f:k,t:'Verificar extinción y riesgo de reignición',ok:'Correcto: nunca se retire sin comprobar que el fuego se apagó por completo. Informe el uso del equipo para su reposición.'});return a;}
+var S=[{k:'inspect',n:3,t:'Inspeccionar los 3 extintores de la pared',ok:'Inspección completa. Un extintor operativo se reconoce por su ubicación visible, manómetro en verde (o peso correcto), pasador y sello intactos, cilindro sano y etiqueta legible.'},
+{k:'alarm',t:'Dar la alarma (pulsador de alarma)',enter:function(){ignite('A');setTimeout(function(){toast('🔥 ¡Se detecta fuego en la papelera! Reaccione: ¿cuál es la primera acción?','bad',4500);},1800);},ok:'Correcto: la primera acción ante un incendio es dar la alarma de inmediato.'}]
+.concat(fsteps('A',true,'la papelera'),fsteps('B',false,'la bandeja con solvente'),fsteps('C',false,'el tablero eléctrico'),
+[{k:'evacuate',t:'Incendio grande: evacuar por la ruta señalizada',enter:function(){ignite('G');setTimeout(function(){toast('🔥 ¡Incendio de gran magnitud en el almacén! Decida: ¿extintor o evacuar?','bad',5500);},1500);},ok:'Correcto: el fuego estaba fuera de control. Primero la vida: evacuación ordenada, sin correr.'},
+{k:'report',t:'Informar en el punto de reunión',ok:'Correcto: informe ubicación y características del incendio a los responsables y servicios de emergencia.'}]);
+var DANGER={assess:'Aún no hay un fuego que evaluar.',take:'Antes de actuar, evalúe el tipo y tamaño del fuego y su ruta de escape.',pull:'Primero lleve el extintor correcto al fuego.',aim:'Antes de apuntar debe jalar el pasador.',squeeze:'Primero apunte a la base del fuego.',sweep:'Primero apriete la palanca para descargar el agente.',pass:'Primero debe tomar el extintor correcto.',verify:'Primero termine de aplicar el agente.',alarm:'La alarma tiene su momento: siga la secuencia.',inspect:'La inspección es la primera parte de la práctica.',evacuate:'Todavía hay fuegos incipientes por controlar.',report:'Primero debe evacuar a un lugar seguro.'};
+function toast(m,c,ms){var t=$('toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},ms||4500);}
+function ui(){var h='';S.forEach(function(s,i){h+='<li class="'+(i<cur?'ok':i==cur?'on':'')+'">'+s.t+(i==cur&&s.n?' ('+cnt+'/'+s.n+')':'')+'</li>';});$('sl').innerHTML=h;var p=Math.round(cur/S.length*100);$('pgb').style.width=p+'%';$('pgt').textContent='Progreso '+p+' % · Errores: '+errs;$('task').textContent=cur<S.length?'Paso '+(cur+1)+'/'+S.length+': '+S[cur].t:'Práctica completada';var li=$('sl').querySelector('.on');if(li&&li.scrollIntoView)li.scrollIntoView({block:'nearest'});}
+function em(g){var hx=flash&&flash.g===g?flash.c:g===sel?0x1a3a7a:g===hov?0x2a6ad0:0;g.traverse(function(m){if(m.isMesh&&m.material.emissive&&!m.userData.noEm)m.material.emissive.setHex(hx);});}
+function fl3(g,c){flash={g:g,c:c};em(g);setTimeout(function(){flash=null;em(g);},700);}
+function showInfo(g){var d=g.userData;var h='<h2>'+d.n+'</h2><h4>Descripción</h4>'+d.desc+'<h4>Uso correcto</h4>'+d.use+'<div class="risk"><b>⚠ Riesgos y seguridad:</b> '+d.risk+'</div>';var n=0;d.acts.forEach(function(a,i){if(!a[2]||a[2](g)){n++;h+='<button class="act" data-i="'+i+'">▶ '+a[0]+'</button>';}});if(!n)h+='<p style="color:#7a8794;margin-top:12px">Sin acciones disponibles para este objeto en este momento.</p>';$('ib').innerHTML=h;var bs=$('ib').querySelectorAll('.act');for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){act(d.acts[+b.dataset.i][1],g);};})(bs[i]);}
+function select(g){var o=sel;sel=g;if(o)em(o);if(g){em(g);showInfo(g);}}
+function adv(){cur++;cnt=0;ui();if(cur>=S.length){finish();return;}if(S[cur].enter)S[cur].enter();if(sel)showInfo(sel);}
+function err(m,g){errs++;fl3(g,0xc62828);toast('✖ '+m,'bad',5800);ui();}
+function spray(e,f,a,b,d,sw,cb){busy=true;spr={e:e,f:f,a:a,b:b,d:d,sw:sw,t0:Date.now()};setTimeout(function(){spr=null;busy=false;F[f].level=b;cb();},d);}
+function act(k,g){
+ if(busy){toast('Hay una acción en curso…','inf',1400);return;}
+ if(cur>=S.length)return;var s=S[cur];
+ if(k!==s.k){var big=s.k==='evacuate'&&{take:1,pull:1,aim:1,squeeze:1,sweep:1,pass:1}[k];err(big?'Incendio fuera de control: un extintor portátil solo sirve para fuegos incipientes. Evacúe de inmediato. Paso actual: '+s.t+'.':'Orden incorrecto. '+(DANGER[k]||'')+' Paso actual: '+s.t+'.',g);return;}
+ if(s.f&&(k==='assess'||k==='verify')&&g!==F[s.f].g){err('Ese no es el fuego activo. Revise el que está ardiendo.',g);return;}
+ var ok=s.ok;
+ if(k==='inspect'){if(g.userData.insp){toast('Este extintor ya fue inspeccionado.','inf');return;}g.userData.insp=true;cnt++;if(g.userData.gg){g.userData.gg.material.color.setHex(0x2e7d32);g.userData.gg.material.emissive=new THREE.Color(0x2e7d32);}ok=g.userData.n+': '+(g.userData.gg?'manómetro en verde':'peso correcto (sin manómetro)')+', pasador y sello intactos, cilindro sin daños, etiqueta legible ✔';if(cnt<s.n){fl3(g,0x2e7d32);toast('✔ '+ok+' ('+cnt+'/'+s.n+')','ok',3200);ui();showInfo(g);return;}}
+ if(k==='alarm'){alarmOn=true;}
+ if(k==='take'){var m=s.chk(g);if(m){err(m,g);return;}held=g;var f=F[s.f],st=ST[s.f],yaw=Math.atan2(f.pos[0]-st[0],f.pos[2]-st[2]);g.rotation.y=yaw;tw(g,'position',st[0],0,st[2],1300);op.position.set(st[0]-Math.sin(yaw)*.8,0,st[2]-Math.cos(yaw)*.8);op.rotation.y=yaw+Math.PI;op.visible=true;}
+ if(k==='pull'){g.userData.pulled=true;tw(g.userData.pin,'position',.4,.9,.07,500,function(){g.userData.pin.visible=false;});}
+ if(k==='aim'){var f=F[s.f];ring.position.set(f.pos[0],.04,f.pos[2]);ring.visible=true;}
+ if(k==='squeeze'){fl3(g,0x2e7d32);toast('✔ '+ok,'ok',3500);spray(held,s.f,1,.7,1400,false,adv);return;}
+ if(k==='sweep'){fl3(g,0x2e7d32);toast('✔ '+ok,'ok',3500);spray(held,s.f,.7,0,2600,true,function(){F[s.f].fl.forEach(function(m){m.visible=false;});fli.intensity=0;adv();});return;}
+ if(k==='pass'){g.userData.pin.visible=false;fl3(g,0x2e7d32);toast('✔ '+ok,'ok',3500);spray(held,s.f,1,0,3800,true,function(){F[s.f].fl.forEach(function(m){m.visible=false;});fli.intensity=0;adv();});return;}
+ if(k==='verify'){ring.visible=false;op.visible=false;var e=held,h=e.userData.home;held=null;e.rotation.y=0;e.userData.pin.visible=true;e.userData.pin.position.set(0,.76,.07);tw(e,'position',h[0],h[1],h[2],1300);}
+ if(k==='evacuate'){busy=true;crowd.forEach(function(p,i){p.visible=true;p.position.set(-1+i,0,1+i*.4);p.rotation.y=-Math.PI/2.5;tw(p,'position',9+i*.9,0,5+i*.5,3500);});fl3(g,0x2e7d32);toast('✔ '+ok,'ok',4500);setTimeout(function(){busy=false;adv();},3600);return;}
+ fl3(g,0x2e7d32);toast('✔ '+ok,'ok',5600);adv();}
+function finish(){var sec=Math.round((Date.now()-T0)/1000);$('eb').innerHTML='<h2 style="margin-top:0;color:#0f2a4a">✅ Práctica completada</h2><p>Controló los fuegos incipientes de Clase A, B y C con el extintor correcto y decidió evacuar ante el incendio grande.</p><p><b>Errores:</b> '+errs+'<br><b>Tiempo:</b> '+Math.floor(sec/60)+' min '+sec%60+' s</p><p>'+(errs===0?'Excelente: ejecutó la secuencia sin errores.':'Revise los pasos donde se equivocó y repita la práctica.')+'</p><button class="act" id="e1">Reiniciar simulación</button><button class="act" id="e2" style="background:#607d8b">Seguir explorando</button>';$('end').style.display='flex';$('e1').onclick=reset;$('e2').onclick=function(){$('end').style.display='none';};}
+function reset(){location.reload();}
+/* ---------- entrada ---------- */
+var rc=new THREE.Raycaster(),mo=new THREE.Vector2(),dn=null,el=renderer.domElement;
+function vis(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}
+function pick(e){var r=el.getBoundingClientRect();mo.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mo,camera);var ms=[];objs.forEach(function(g){g.traverse(function(m){if(m.isMesh&&m.visible){m.userData.own=g;ms.push(m);}});});var h=rc.intersectObjects(ms,false);return h.length?h[0].object.userData.own:null;}
+el.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};});
+el.addEventListener('pointermove',function(e){if(e.buttons)return;var g=pick(e);if(g!==hov){var o=hov;hov=g;if(o)em(o);if(g)em(g);el.style.cursor=g?'pointer':'default';}});
+el.addEventListener('pointerup',function(e){if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<5&&e.button===0){var g=pick(e);if(g)select(g);}dn=null;});
+el.addEventListener('dblclick',function(e){var g=pick(e);if(g){var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);tw(ctl,'target',c.x,c.y,c.z,700);}});
+window.addEventListener('keydown',function(e){if(e.key==='r'||e.key==='R')camReset();if(e.key==='Escape'){select(null);$('ib').innerHTML='<p>Seleccione un objeto de la escena.</p>';}});
+function camReset(){tw(camera,'position',HOME.x,HOME.y,HOME.z,800);tw(ctl,'target',HT.x,HT.y,HT.z,800);}
+$('rc').onclick=camReset;$('rs').onclick=reset;
+function resize(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+/* ---------- bucle ---------- */
+var clk=new THREE.Clock(),tmin=new THREE.Vector3(-15,0,-7),tmax=new THREE.Vector3(15,3,10),V=new THREE.Vector3();
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05),tm=clk.elapsedTime;
+ for(var i=tws.length-1;i>=0;i--){var w=tws[i];w.t+=dt*1000;var k=Math.min(1,w.t/w.d),e=k*k*(3-2*k);w.o[w.p].lerpVectors(w.a,w.b,e);if(k>=1){tws.splice(i,1);if(w.cb)w.cb();}}
+ if(spr){var t=Math.min(1,(Date.now()-spr.t0)/spr.d),f0=F[spr.f];f0.level=spr.a+(spr.b-spr.a)*t;var n=new THREE.Vector3();spr.e.userData.tip.getWorldPosition(n);var d=new THREE.Vector3(f0.pos[0],f0.pos[1]+.25,f0.pos[2]).sub(n).normalize().multiplyScalar(3.3),sw=spr.sw?Math.sin(t*Math.PI*3):0,lat=new THREE.Vector3(d.z,0,-d.x).normalize().multiplyScalar(sw*1.3);for(var j=0;j<5;j++)SP[spr.e.userData.id].emit(n,new THREE.Vector3(d.x+lat.x+(Math.random()-.5)*.6,d.y+.5+Math.random()*.4,d.z+lat.z+(Math.random()-.5)*.6),.8);}
+ for(var q in SP)SP[q].upd(dt,3);
+ for(var k2 in F){var f=F[k2];if(f.lit){f.fl.forEach(function(c,i){var lv=Math.max(.02,f.level);c.scale.set(lv*(1+.1*Math.sin(tm*9+i)),lv*(1+.25*Math.sin(tm*12+i*2)),lv);});if(k2===active&&fli.intensity>0)fli.intensity=1+.4*Math.sin(tm*14);}}
+ smoke.forEach(function(s,i){if(!s.visible)return;var o=(s.userData.o+tm*.12)%1;s.position.set(-7+Math.sin(i)*.6+o*1.5,2.5+o*3.2,3.5+Math.cos(i)*.5);s.scale.setScalar(.7+o*1.4);s.material.opacity=.4*(1-o);});
+ alm.material.color.setHex(alarmOn&&Math.sin(tm*10)>0?0xff1744:0x555555);
+ ctl.target.clamp(tmin,tmax);ctl.update();renderer.render(scene,camera);}
+resize();ui();loop();
+})();
+</script></body></html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFOSET · Simulador 3D · Primeros Auxilios y Soporte Vital Básico (SVB)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1d2733;background:#eef1f5;overflow:hidden}
+#top{background:#0f2a4a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#top b.logo{font-size:20px;letter-spacing:2px}#top .c{flex:1;min-width:200px}#top .c small{display:block;opacity:.75}
+#pg{width:220px}#pg div{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}#pg i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .4s}
+#app{flex:1;display:flex;min-height:0}
+#steps{width:270px;background:#fff;border-right:1px solid #d5dbe3;padding:12px;overflow:auto}
+#steps h3,#info h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5b6b7d}
+#steps ol{margin:0;padding-left:20px;font-size:13px}#steps li{margin:5px 0;color:#7a8794}#steps li.on{color:#0f2a4a;font-weight:600}#steps li.ok{color:#2e7d32;text-decoration:line-through}
+#cv{flex:1;position:relative;min-width:0}#cv canvas{display:block}
+#info{width:330px;background:#fff;border-left:1px solid #d5dbe3;padding:14px;overflow:auto}
+#info h2{margin:0 0 6px;font-size:18px;color:#0f2a4a}#info h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;color:#5b6b7d}
+.risk{background:#fff3e0;border-left:4px solid #e65100;padding:8px;margin-top:12px;border-radius:3px;color:#7a2e00}
+.act{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:5px;background:#0f2a4a;color:#fff;font-size:14px;cursor:pointer;text-align:left}.act:hover{background:#1c4a7d}
+#bot{background:#fff;border-top:1px solid #d5dbe3;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#5b6b7d}
+#bot .t{flex:1;min-width:220px}#bot button{padding:7px 12px;border:1px solid #0f2a4a;background:#fff;color:#0f2a4a;border-radius:5px;cursor:pointer;font-weight:600}#bot button:hover{background:#0f2a4a;color:#fff}
+#task{font-weight:700;color:#0f2a4a}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:620px;padding:12px 18px;border-radius:6px;color:#fff;font-weight:600;box-shadow:0 4px 16px #0004;display:none;z-index:5}
+#toast.ok{background:#2e7d32}#toast.bad{background:#c62828}#toast.inf{background:#0f2a4a}
+#end{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#end div{background:#fff;padding:28px;border-radius:10px;max-width:440px}
+.nogl{padding:40px;color:#c62828;font-size:16px}
+@media(max-width:900px){#app{flex-direction:column}#steps{display:none}#info{width:auto;max-height:38vh;border-left:0;border-top:1px solid #d5dbe3}#pg{width:100%}}
+</style></head><body>
+<div id="top"><b class="logo">INFOSET</b><div class="c"><b>Primeros Auxilios y Soporte Vital Básico (SVB)</b><small>Práctica: Accidente en planta — paro cardiorrespiratorio (RCP + DEA) y hemorragia grave</small></div><div id="pg"><small id="pgt">Progreso 0 %</small><div><i id="pgb"></i></div></div></div>
+<div id="app"><div id="steps"><h3>Secuencia de la práctica</h3><ol id="sl"></ol></div><div id="cv"></div>
+<div id="info"><h3>Información del objeto</h3><div id="ib"><p>Un trabajador está inconsciente en el piso del taller. Haga clic en los objetos resaltados para ver su información y ejecutar acciones. Recuerde el protocolo PAS: Proteger, Alertar, Socorrer.</p></div></div></div>
+<div id="bot"><div class="t"><span id="task"></span><br>Mouse: izq. = rotar · rueda = zoom · der. = mover · doble clic = enfocar · Espacio = comprimir (durante la RCP)</div><button id="rc">RESET CAMERA</button><button id="rs">REINICIAR SIMULACIÓN</button></div>
+<div id="toast"></div><div id="end"><div id="eb"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('cv');
+if(typeof THREE==='undefined'||!THREE.OrbitControls){cv.innerHTML='<div class="nogl">No se pudo cargar Three.js. Verifique su conexión a Internet (CDN jsdelivr) y recargue la página.</div>';return;}
+var renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){cv.innerHTML='<div class="nogl">WebGL no está disponible en este navegador o equipo. Active la aceleración por hardware o use Chrome/Edge/Firefox actualizados.</div>';return;}
+renderer.shadowMap.enabled=true;cv.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0xdde4ec);scene.fog=new THREE.Fog(0xdde4ec,28,52);
+var camera=new THREE.PerspectiveCamera(50,1,.1,100),HOME=new THREE.Vector3(3,6,9),HT=new THREE.Vector3(1.5,.6,-1);
+camera.position.copy(HOME);
+var ctl=new THREE.OrbitControls(camera,renderer.domElement);ctl.target.copy(HT);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=1.5;ctl.maxDistance=26;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.75));
+var sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);var sc=sun.shadow.camera;sc.left=-15;sc.right=15;sc.top=11;sc.bottom=-11;scene.add(sun);
+var flashL=new THREE.PointLight(0xffffff,0,10);scene.add(flashL);
+/* ---------- helpers ---------- */
+function M(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r,metalness:m||0});}
+function B(w,h,d,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function C(rt,rb,h,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function G(x,y,z){var g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;}
+function lbl(t,w,h,fg,bg,px){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);var f=Math.min(c.height*.62,px*2);x.font='bold '+f+'px Arial';while(x.measureText(t).width>c.width*.9&&f>8){f-=2;x.font='bold '+f+'px Arial';}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(t,c.width/2,c.height/2+f*.04);var tx=new THREE.CanvasTexture(c);tx.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));}
+function person(torso,hel){var g=new THREE.Group();B(.16,.8,.2,0x2b3a55,-.11,.4,0,g);B(.16,.8,.2,0x2b3a55,.11,.4,0,g);B(.45,.6,.26,torso,0,1.1,0,g);var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(0,1.58,0);g.add(h);var hh=new THREE.Mesh(new THREE.SphereGeometry(.18,16,10,0,6.3,0,1.5),M(hel));hh.position.set(0,1.62,0);g.add(hh);return g;}
+function lying(shirt){var g=new THREE.Group();var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(-.75,.16,0);h.castShadow=true;g.add(h);var tr=B(.6,.22,.46,shirt,-.2,.12,0,g);B(.8,.16,.17,0x2b3a55,.55,.1,.12,g);B(.8,.16,.17,0x2b3a55,.55,.1,-.12,g);B(.55,.1,.1,shirt,-.2,.08,-.32,g);var arm=B(.55,.1,.1,shirt,-.17,.08,.32,g);return{g:g,torso:tr,arm:arm};}
+var objs=[];
+function reg(g,d){g.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(g),s=new THREE.Vector3(),c=new THREE.Vector3();b.getSize(s);b.getCenter(c);var h=new THREE.Mesh(new THREE.BoxGeometry(s.x+.3,s.y+.3,s.z+.3),new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c).sub(g.position);g.add(h);g.userData=d;objs.push(g);return g;}
+/* ---------- entorno ---------- */
+B(28,.2,18,0xb9bfc7,0,-.1,0,null,.9);B(28,5,.3,0xeef1f5,0,2.5,-6.2);B(.3,5,18,0xe6eaef,-14,2.5,0);
+var bn=lbl('TALLER DE MANTENIMIENTO · ZONA DE PRIMEROS AUXILIOS',9,.9,'#fff','#0f2a4a',26);bn.position.set(0,3.9,-5.93);scene.add(bn);
+/* máquina */
+var mc=G(4.5,0,-4.2);B(3,1.3,1.4,0x455a64,0,.65,0,mc,.5,.4);B(2.2,.15,1.2,0x263238,0,1.38,0,mc);var wheel=C(.5,.5,.12,0x9e9e9e,-.4,1.1,.76,mc,.3,.8);wheel.rotation.x=Math.PI/2;var wspk=new THREE.Group();wspk.position.set(-.4,1.1,.84);mc.add(wspk);for(var i=0;i<4;i++){var sp=B(.9,.05,.04,0x263238,0,0,0,wspk);sp.rotation.z=i*Math.PI/4;}var mlamp=C(.08,.08,.06,0x2e7d32,1.1,1.1,.72,mc);mlamp.material.emissive=new THREE.Color(0x2e7d32);mlamp.userData.noEm=true;
+reg(mc,{n:'Máquina en funcionamiento',desc:'Maquinaria activa junto a la zona del accidente, con una pieza giratoria en movimiento.',use:'PROTEGER: antes de acercarse a la víctima se elimina o reduce el peligro: detener equipos, señalizar el área y alejar a otras personas, sin exponerse a un riesgo mayor.',risk:'Una máquina en marcha puede lesionar al socorrista y generar nuevas víctimas.',acts:[['Detener la máquina (parada de emergencia)','protect',null]]});
+/* derrame */
+var sp=G(-1.8,0,1.3);var spd=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.02,24),new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.1,metalness:.3}));spd.position.y=.015;sp.add(spd);var cone=new THREE.Group();C(.02,.15,.55,0xffd600,0,.28,0,cone);cone.position.set(.2,0,0);cone.visible=false;sp.add(cone);
+reg(sp,{n:'Derrame de aceite en el piso',desc:'Superficie resbaladiza junto a la víctima.',use:'PROTEGER: señalizar el piso resbaladizo con un cono o señal para evitar caídas del socorrista y de otras personas.',risk:'Superficies resbaladizas pueden provocar la caída del propio socorrista.',acts:[['Señalizar el piso resbaladizo','protect',null]]});
+/* pared: botiquín, DEA, teléfono, carteles */
+var bq=G(-4.5,1.4,-5.88);B(1,.8,.2,0xeeeeee,0,0,0,bq);B(.5,.14,.04,0xc62828,0,0,.11,bq);B(.14,.5,.04,0xc62828,0,0,.11,bq);var bql=lbl('BOTIQUÍN',.9,.2,'#fff','#2e7d32',30);bql.position.set(0,.55,.0);bq.add(bql);
+reg(bq,{n:'Botiquín de primeros auxilios',desc:'Contiene guantes, mascarillas, gasas, vendas, apósitos, tijeras y otros materiales; visible, señalizado y de fácil acceso.',use:'Antes de tocar a la víctima, colocarse guantes y mascarilla si hay riesgo de contacto con fluidos corporales. Revisarlo periódicamente (caducidades) y reponer lo usado.',risk:'Sin EPP, el socorrista se expone a infecciones por contacto con sangre u otros fluidos.',acts:[['Colocarse guantes y mascarilla (EPP)','ppe',null]]});
+var dg=G(-1.8,1.3,-5.85);B(.5,.4,.25,0x2e7d32,0,0,0,dg);B(.38,.28,.04,0xffffff,0,0,.14,dg);var dgh=lbl('DEA',.3,.14,'#2e7d32','#fff',28);dgh.position.set(0,.08,.165);dg.add(dgh);
+var dc=document.createElement('canvas');dc.width=512;dc.height=256;var dx=dc.getContext('2d');var dtex=new THREE.CanvasTexture(dc);var dsp=new THREE.Mesh(new THREE.PlaneGeometry(.34,.17),new THREE.MeshBasicMaterial({map:dtex}));dsp.position.set(0,-.02,.3);dg.add(dsp);
+function setDisp(t){dx.fillStyle='#0b2a1c';dx.fillRect(0,0,512,256);dx.fillStyle='#5dff9b';dx.font='bold 46px Arial';dx.textAlign='center';var w=t.split(' '),ln=[],cur2='';w.forEach(function(x){if((cur2+' '+x).length>16){ln.push(cur2);cur2=x;}else cur2=(cur2+' '+x).trim();});ln.push(cur2);ln.forEach(function(l,i){dx.fillText(l.trim(),256,70+i*60);});dtex.needsUpdate=true;}
+setDisp('DESFIBRILADOR EN ESPERA');
+var dl=C(.03,.03,.02,0x2e7d32,.18,.14,.14,dg);dl.userData.noEm=true;
+reg(dg,{n:'Desfibrilador Externo Automático (DEA)',desc:'Dispositivo que analiza el ritmo cardíaco y aplica una descarga eléctrica controlada solo cuando es clínicamente necesario. Da instrucciones por voz.',use:'1) Encenderlo y seguir las indicaciones. 2) Colocar los electrodos (parches) en el pecho descubierto. 3) Dejar que analice: nadie debe tocar a la víctima. 4) Alejarse y comprobar que nadie la toca. 5) Presionar el botón de descarga si lo indica. 6) Continuar la RCP.',risk:'Tocar a la víctima durante el análisis o la descarga transmite la electricidad a otras personas.',acts:[['Traer y encender el DEA','dea_on',null],['Colocar los electrodos en el pecho','pads',null],['Dejar que analice el ritmo (nadie toca)','analyze',null],['¡Alejarse! Verificar que nadie toque','clear',null],['Presionar el botón de descarga','shock',null]]});
+var ph=G(.8,1.4,-5.88);B(.35,.55,.15,0x37474f,0,0,0,ph);B(.2,.1,.05,0x111,0,.08,.1,ph);var phl=lbl('EMERGENCIAS',.5,.12,'#fff','#c62828',22);phl.position.set(0,.4,.01);ph.add(phl);
+reg(ph,{n:'Teléfono de emergencias',desc:'Medio para activar el sistema de emergencias (llamada al 112/911 según el curso; use el número oficial de su empresa o país).',use:'ALERTAR: informar quién llama, dónde está, qué ocurrió, cuántas víctimas hay y su estado; solicitar un DEA; seguir las indicaciones y no cortar hasta que lo indiquen.',risk:'Retrasar la alerta reduce las posibilidades de supervivencia en un paro cardiorrespiratorio.',acts:[['Llamar a emergencias y pedir un DEA','alert',null]]});
+var cp=G(-7.5,1.9,-5.9);B(2.2,1.4,.06,0xffffff,0,0,0,cp);var cpt=lbl('PROTOCOLO P.A.S.',2,.3,'#fff','#0f2a4a',34);cpt.position.set(0,.5,.04);cp.add(cpt);['PROTEGER','ALERTAR','SOCORRER'].forEach(function(t,i){var l=lbl(t,1.9,.28,'#fff',['#2e7d32','#e65100','#c62828'][i],34);l.position.set(0,.1-i*.35,.04);cp.add(l);});
+reg(cp,{n:'Cartel: Protocolo P.A.S.',desc:'Proteger – Alertar – Socorrer: orden lógico de actuación ante una emergencia.',use:'PROTEGER la escena (peligros, EPP) → ALERTAR al sistema de emergencias → SOCORRER a la víctima con las técnicas que conoce.',risk:'Saltarse el orden provoca decisiones impulsivas que aumentan el riesgo para el socorrista, la víctima y terceros.',acts:[]});
+var ce=G(-9.9,1.9,-5.9);B(2,1.4,.06,0xffffff,0,0,0,ce);var cet=lbl('EVALUACIÓN ABCDE',1.8,.3,'#fff','#0f2a4a',32);cet.position.set(0,.5,.04);ce.add(cet);['A Vía aérea','B Respiración','C Circulación','D Neurológico','E Exposición'].forEach(function(t,i){var l=lbl(t,1.7,.18,'#000','#e3f2fd',24);l.position.set(0,.2-i*.22,.04);ce.add(l);});
+reg(ce,{n:'Cartel: Evaluación primaria ABCDE',desc:'Método sistemático para detectar amenazas inmediatas para la vida, en orden de prioridad.',use:'Vía aérea → Respiración → Circulación → Déficit neurológico → Exposición. Se evalúa y trata cada elemento antes de pasar al siguiente.',risk:'Una evaluación desordenada puede pasar por alto un problema que compromete la vida.',acts:[]});
+/* víctima 1 */
+var v1=lying(0xe65100);var v1g=G(0,.1,-.5);v1g.add(v1.g);
+reg(v1g,{n:'Trabajador inconsciente (víctima 1)',desc:'Trabajador caído junto a la máquina, inmóvil, sobre el piso del taller.',use:'Tras proteger la escena: comprobar respuesta; abrir la vía aérea y comprobar si respira normalmente; alertar; iniciar compresiones torácicas en el centro del pecho (sobre el esternón) con ritmo constante, brazos rectos, dejando que el tórax regrese tras cada presión.',risk:'En paro cardiorrespiratorio los órganos vitales dejan de recibir oxígeno: el daño cerebral puede volverse irreversible en pocos minutos.',acts:[['Comprobar respuesta (hablarle y sacudir hombros)','response',null],['Abrir la vía aérea y comprobar la respiración','breathing',null],['Comprimir el pecho (clic o Espacio, al ritmo)','rcp',null]]});
+var pad1=B(.12,.02,.16,0xffffff,-.28,.25,.1,v1g);var pad2=B(.12,.02,.16,0xffffff,-.1,.25,-.12,v1g);pad1.visible=pad2.visible=false;
+var met=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0x4fc3f7}));met.position.set(-.2,1.1,-.5);met.visible=false;scene.add(met);
+/* víctima 2 */
+var v2=lying(0x607d8b);var v2g=G(6,.1,2);v2g.add(v2.g);v2g.rotation.y=Math.PI/2.2;
+var wound=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0xb71c1c}));wound.scale.y=.5;wound.position.set(-.02,.14,.32);v2.g.add(wound);var pool=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.01,16),new THREE.MeshBasicMaterial({color:0x8e0000}));pool.position.set(0,.01,.45);v2.g.add(pool);
+var gz=B(.16,.05,.14,0xffffff,-.02,.16,.32,v2.g);gz.visible=false;var bnd=B(.22,.07,.2,0xf5f5f5,-.02,.15,.32,v2.g);bnd.visible=false;var soak=new THREE.Mesh(new THREE.CircleGeometry(.07,12),new THREE.MeshBasicMaterial({color:0xb71c1c}));soak.rotation.x=-Math.PI/2;soak.position.set(-.02,.2,.32);soak.visible=false;v2.g.add(soak);var tq=B(.06,.12,.2,0x212121,-.3,.1,.32,v2.g);tq.visible=false;var tql=lbl('14:32',.2,.1,'#fff','#c62828',24);tql.rotation.x=-Math.PI/2;tql.position.set(-.3,.17,.32);tql.visible=false;v2.g.add(tql);
+reg(v2g,{n:'Trabajador con hemorragia en el antebrazo (víctima 2)',desc:'Segundo trabajador con una herida profunda y sangrado abundante en el antebrazo, consciente.',use:'1) Evaluar. 2) Presión directa con gasa limpia sin retirarla. 3) Vendaje compresivo. 4) Si no cede la hemorragia grave: torniquete entre la herida y el corazón (5–10 cm por encima), evitando articulaciones; registrar la hora y no retirarlo.',risk:'La pérdida masiva de sangre pone en riesgo la vida. Un torniquete mal usado puede dañar tejidos; nunca debe retirarlo quien no sea personal especializado.',acts:[['Evaluar la escena y el sangrado','bassess',null],['Aplicar presión directa con gasa','pressure',null],['Colocar vendaje compresivo','bandage',null],['Colocar torniquete 5–10 cm por encima de la herida','tourniquet',null],['Colocar torniquete sobre el codo (articulación)','tq_joint',null],['Registrar la hora de colocación','tqtime',null],['Vigilar a la víctima y esperar ayuda médica','monitor',null]]});v2g.visible=false;
+/* socorrista */
+var res=person(0x1565c0,0xf2c200);res.position.set(.3,0,.9);res.visible=false;scene.add(res);var gl1=B(.1,.1,.1,0x42a5f5,-.3,.9,.12,res);
+/* ---------- animación y estado ---------- */
+var tws=[];function tw(o,p,x,y,z,ms,cb){tws.push({o:o,p:p,a:o[p].clone(),b:new THREE.Vector3(x,y,z),t:0,d:ms||900,cb:cb});}
+var nws=[];function nw(o,p,to,ms){nws.push({o:o,p:p,a:o[p],b:to,t:0,d:ms||600});}
+var spin=3,spinT=3,rcpOn=false;
+var cur=0,cnt=0,errs=0,busy=false,sel=null,hov=null,flash=null,T0=Date.now(),rc={n:0,good:0,last:0,need:15};
+var S=[
+{k:'protect',n:2,t:'PROTEGER: detener la máquina y señalizar el piso',ok:'Escena asegurada: se redujeron los peligros sin exponerse. Solo con la escena segura se pasa a la siguiente fase.'},
+{k:'ppe',t:'PROTEGER: colocarse guantes y mascarilla',enter:null,ok:'Correcto: el EPP evita infecciones por contacto con fluidos corporales y protege al socorrista y a la víctima.'},
+{k:'response',t:'Comprobar si la víctima responde',ok:'No responde ni reacciona a la voz ni al estímulo. Se procede a la evaluación de la vía aérea y la respiración.'},
+{k:'breathing',t:'Abrir la vía aérea y comprobar la respiración',ok:'Vía aérea abierta: el tórax no se mueve y no respira normalmente. Se confirma sospecha de paro cardiorrespiratorio.'},
+{k:'alert',t:'ALERTAR: activar el sistema de emergencias y pedir un DEA',ok:'Correcto: emergencias activadas y un compañero trae el DEA. Ahora se inicia la RCP de inmediato.'},
+{k:'rcp',t:'SOCORRER: iniciar compresiones torácicas (15 al ritmo)',ok:'Compresiones efectivas: centro del pecho, ritmo constante y el tórax regresa tras cada presión.',rcp:1},
+{k:'dea_on',t:'Traer y encender el DEA',ok:'Correcto: el DEA se enciende y guía por voz. Siga sus indicaciones.'},
+{k:'pads',t:'Colocar los electrodos en el pecho descubierto',ok:'Correcto: electrodos adheridos sobre el pecho de la víctima, uno a cada lado del corazón.'},
+{k:'analyze',t:'Dejar que el DEA analice el ritmo (nadie toca)',ok:'Análisis completado: ritmo desfibrilable, descarga recomendada.'},
+{k:'clear',t:'¡Alejarse! Verificar que nadie toque a la víctima',ok:'Correcto: nadie está en contacto; la descarga no se transmitirá a otras personas.'},
+{k:'shock',t:'Aplicar la descarga',ok:'Descarga aplicada. El DEA indica continuar de inmediato con la reanimación.'},
+{k:'rcp',t:'Continuar la RCP hasta que llegue ayuda (15 compresiones)',ok:'Reanimación mantenida sin interrupciones hasta que llegue ayuda médica especializada. Llega el personal de emergencias.',rcp:1,enter:null},
+{k:'bassess',t:'CASO 2 — Evaluar la escena y el sangrado',enter:function(){startCase2();},ok:'Escena segura; hemorragia abundante en el antebrazo, víctima consciente. Se usa EPP y se actúa con prioridad.'},
+{k:'pressure',t:'Aplicar presión directa con gasa limpia',ok:'Correcto: presión firme y constante sobre la herida, sin retirar la gasa.'},
+{k:'bandage',t:'Colocar vendaje compresivo',ok:'Vendaje colocado… pero la gasa se empapa: la hemorragia grave NO se controla con presión y vendaje.',after:function(){soak.visible=true;}},
+{k:'tourniquet',t:'Colocar torniquete 5–10 cm por encima de la herida',ok:'Correcto: entre la herida y el corazón, ajustado hasta que cesa el sangrado, lejos de articulaciones.'},
+{k:'tqtime',t:'Registrar la hora exacta de colocación',ok:'Correcto: el torniquete no debe permanecer más de 1–2 horas sin supervisión médica.'},
+{k:'monitor',t:'Vigilar a la víctima; no retirar el torniquete',ok:'Correcto: el torniquete lo retira únicamente personal especializado. Vigile y espere ayuda médica.'}];
+var DANGER={ppe:'Primero asegure la escena (Proteger).',response:'Primero proteja la escena y use EPP.',breathing:'Primero compruebe si la víctima responde.',alert:'Primero compruebe respuesta y respiración.',rcp:'Antes de comprimir confirme el paro y active el sistema de emergencias.',dea_on:'Primero complete las compresiones iniciales.',pads:'Primero encienda el DEA y siga sus indicaciones.',analyze:'Primero coloque los electrodos.',clear:'Primero deje que el DEA analice el ritmo.',shock:'No aplique la descarga sin análisis ni sin comprobar que nadie toque a la víctima.',bassess:'Termine antes el caso anterior.',pressure:'Primero evalúe la escena y el sangrado.',bandage:'Primero aplique presión directa sobre la herida.',tourniquet:'El torniquete se usa cuando la presión directa y el vendaje no controlan una hemorragia grave.',tqtime:'Primero coloque el torniquete.',monitor:'Primero registre la hora.',tq_joint:'Error: el torniquete no se coloca sobre articulaciones; debe ir 5–10 cm por encima de la lesión.',protect:'La escena ya está asegurada.'};
+var $=function(i){return document.getElementById(i);};
+function toast(m,c,ms){var t=$('toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},ms||4500);}
+function ui(){var h='';S.forEach(function(s,i){h+='<li class="'+(i<cur?'ok':i==cur?'on':'')+'">'+s.t+(i==cur&&(s.n||s.rcp)?' ('+(s.rcp?rc.n:cnt)+'/'+(s.n||rc.need)+')':'')+'</li>';});$('sl').innerHTML=h;var p=Math.round(cur/S.length*100);$('pgb').style.width=p+'%';$('pgt').textContent='Progreso '+p+' % · Errores: '+errs;$('task').textContent=cur<S.length?'Paso '+(cur+1)+'/'+S.length+': '+S[cur].t:'Práctica completada';var li=$('sl').querySelector('.on');if(li&&li.scrollIntoView)li.scrollIntoView({block:'nearest'});}
+function em(g){var hx=flash&&flash.g===g?flash.c:g===sel?0x1a3a7a:g===hov?0x2a6ad0:0;g.traverse(function(m){if(m.isMesh&&m.material.emissive&&!m.userData.noEm)m.material.emissive.setHex(hx);});}
+function fl3(g,c){flash={g:g,c:c};em(g);setTimeout(function(){flash=null;em(g);},700);}
+function showInfo(g){var d=g.userData;var h='<h2>'+d.n+'</h2><h4>Descripción</h4>'+d.desc+'<h4>Uso correcto</h4>'+d.use+'<div class="risk"><b>⚠ Riesgos y seguridad:</b> '+d.risk+'</div>';d.acts.forEach(function(a,i){h+='<button class="act" data-i="'+i+'">▶ '+a[0]+'</button>';});if(!d.acts.length)h+='<p style="color:#7a8794;margin-top:12px">Objeto informativo: no requiere acción en esta práctica.</p>';$('ib').innerHTML=h;var bs=$('ib').querySelectorAll('.act');for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){act(d.acts[+b.dataset.i][1],g);};})(bs[i]);}
+function select(g){var o=sel;sel=g;if(o)em(o);if(g){em(g);showInfo(g);}}
+function adv(){var s=S[cur];if(s.after)s.after();cur++;cnt=0;rc.n=0;rc.good=0;rc.last=0;ui();if(cur>=S.length){finish();return;}rcpOn=!!S[cur].rcp;met.visible=rcpOn;if(S[cur].enter)S[cur].enter();}
+function err(m,g){errs++;fl3(g,0xc62828);toast('✖ '+m,'bad',6500);ui();}
+function startCase2(){v2g.visible=true;rcpOn=false;met.visible=false;tw(res,'position',5.2,0,3.3,1800);dg.visible=true;toast('🩸 ¡Segundo accidente! Otro trabajador sangra abundantemente por el antebrazo. Actúe con prioridad.','bad',6000);}
+function compress(g){var s=S[cur],now=Date.now();if(rc.last){var dt=now-rc.last;if(dt>=450&&dt<=650){rc.good++;met.material.color.setHex(0x2e7d32);}else{met.material.color.setHex(0xff6f00);}}else met.material.color.setHex(0x4fc3f7);rc.last=now;rc.n++;v1.torso.scale.y=.6;nw(v1.torso.scale,'y',1,170);ui();
+ if(rc.n>=rc.need){if(rc.good>=10){toast('✔ '+s.ok,'ok',5200);fl3(g,0x2e7d32);adv();}else{errs++;rc.n=0;rc.good=0;rc.last=0;toast('✖ Ritmo irregular ('+rc.good+' buenas). Siga el metrónomo: ritmo constante, ni muy rápido ni muy lento. Reintente.','bad',5500);ui();}}}
+function act(k,g){
+ if(busy){toast('Hay una acción en curso…','inf',1400);return;}
+ if(cur>=S.length)return;var s=S[cur];
+ if(k==='rcp'&&s.k==='rcp'){compress(g);return;}
+ if(k!==s.k){err('Orden incorrecto. '+(DANGER[k]||'')+' Paso actual: '+s.t+'.',g);return;}
+ var ok=s.ok;
+ if(k==='protect'){if(g.userData.done){toast('Ya señalizó esto.','inf');return;}g.userData.done=true;cnt++;if(g===mc){spinT=0;mlamp.material.color.setHex(0xc62828);mlamp.material.emissive.setHex(0xc62828);}else cone.visible=true;fl3(g,0x2e7d32);if(cnt<s.n){toast('✔ Peligro controlado ('+cnt+'/'+s.n+').','ok',2400);ui();showInfo(g);return;}}
+ if(k==='ppe'){res.visible=true;}
+ if(k==='breathing'){}
+ if(k==='alert'){}
+ if(k==='dea_on'){tw(dg,'position',1.1,.2,.9,1600);setDisp('COLOQUE LOS ELECTRODOS');dl.material.color.setHex(0x66ff99);}
+ if(k==='pads'){pad1.visible=pad2.visible=true;setDisp('NO TOQUE AL PACIENTE');}
+ if(k==='analyze'){busy=true;setDisp('ANALIZANDO NO TOCAR');fl3(g,0x2e7d32);toast('Analizando el ritmo… nadie debe tocar a la víctima.','inf',3000);setTimeout(function(){busy=false;setDisp('DESCARGA RECOMENDADA');toast('✔ '+ok,'ok',4500);adv();},3000);return;}
+ if(k==='clear'){setDisp('ALEJARSE PRESIONE DESCARGA');tw(res,'position',-1.4,0,1.6,700);}
+ if(k==='shock'){setDisp('DESCARGA APLICADA INICIE RCP');flashL.position.set(0,2,0);flashL.intensity=3;setTimeout(function(){flashL.intensity=0;},160);v1g.position.y=.2;nw(v1g.position,'y',.1,300);tw(res,'position',.3,0,.9,700);}
+ if(k==='bassess'){}
+ if(k==='bandage'){gz.visible=false;bnd.visible=true;}
+ if(k==='pressure'){gz.visible=true;}
+ if(k==='tourniquet'){tq.visible=true;soak.visible=false;pool.scale.set(.6,1,.6);}
+ if(k==='tqtime'){tql.visible=true;}
+ fl3(g,0x2e7d32);toast('✔ '+ok,'ok',5800);adv();}
+function finish(){var sec=Math.round((Date.now()-T0)/1000);$('eb').innerHTML='<h2 style="margin-top:0;color:#0f2a4a">✅ Práctica completada</h2><p>Aplicó el protocolo PAS, realizó RCP con DEA y controló una hemorragia grave con torniquete.</p><p><b>Errores:</b> '+errs+'<br><b>Tiempo:</b> '+Math.floor(sec/60)+' min '+sec%60+' s</p><p>'+(errs===0?'Excelente: ejecutó la secuencia sin errores.':'Revise los pasos donde se equivocó y repita la práctica.')+'</p><button class="act" id="e1">Reiniciar simulación</button><button class="act" id="e2" style="background:#607d8b">Seguir explorando</button>';$('end').style.display='flex';$('e1').onclick=reset;$('e2').onclick=function(){$('end').style.display='none';};}
+function reset(){location.reload();}
+/* ---------- entrada ---------- */
+var rcast=new THREE.Raycaster(),mo=new THREE.Vector2(),dn=null,el=renderer.domElement;
+function pick(e){var r=el.getBoundingClientRect();mo.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rcast.setFromCamera(mo,camera);var ms=[];objs.forEach(function(g){if(!g.visible)return;g.traverse(function(m){if(m.isMesh&&m.visible){m.userData.own=g;ms.push(m);}});});var h=rcast.intersectObjects(ms,false);return h.length?h[0].object.userData.own:null;}
+el.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};});
+el.addEventListener('pointermove',function(e){if(e.buttons)return;var g=pick(e);if(g!==hov){var o=hov;hov=g;if(o)em(o);if(g)em(g);el.style.cursor=g?'pointer':'default';}});
+el.addEventListener('pointerup',function(e){if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<5&&e.button===0){var g=pick(e);if(g)select(g);}dn=null;});
+el.addEventListener('dblclick',function(e){var g=pick(e);if(g){var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);tw(ctl,'target',c.x,c.y,c.z,700);}});
+window.addEventListener('keydown',function(e){if(e.key==='r'||e.key==='R')camReset();if(e.key==='Escape'){select(null);$('ib').innerHTML='<p>Seleccione un objeto de la escena.</p>';}if((e.key===' '||e.code==='Space')&&cur<S.length&&S[cur].rcp&&!busy){e.preventDefault();compress(v1g);}});
+function camReset(){tw(camera,'position',HOME.x,HOME.y,HOME.z,800);tw(ctl,'target',HT.x,HT.y,HT.z,800);}
+$('rc').onclick=camReset;$('rs').onclick=reset;
+function resize(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+/* ---------- bucle ---------- */
+var clk=new THREE.Clock(),tmin=new THREE.Vector3(-15,0,-7),tmax=new THREE.Vector3(15,3,10);
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05),tm=clk.elapsedTime;
+ for(var i=tws.length-1;i>=0;i--){var w=tws[i];w.t+=dt*1000;var k=Math.min(1,w.t/w.d),e=k*k*(3-2*k);w.o[w.p].lerpVectors(w.a,w.b,e);if(k>=1){tws.splice(i,1);if(w.cb)w.cb();}}
+ for(var j=nws.length-1;j>=0;j--){var q=nws[j];q.t+=dt*1000;var kk=Math.min(1,q.t/q.d);q.o[q.p]=q.a+(q.b-q.a)*kk;if(kk>=1)nws.splice(j,1);}
+ spin+=(spinT-spin)*Math.min(1,dt*1.5);wspk.rotation.z+=spin*dt*3;
+ if(rcpOn){var ph2=(tm*1000/545)%1;met.scale.setScalar(.7+.6*Math.max(0,1-ph2*3));}
+ ctl.target.clamp(tmin,tmax);ctl.update();renderer.render(scene,camera);}
+resize();ui();loop();
+})();
+</script></body></html>

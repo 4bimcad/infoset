@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFOSET · Simulador 3D · Prevención de Riesgos Eléctricos (SSOMA)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1d2733;background:#eef1f5;overflow:hidden}
+#top{background:#0f2a4a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#top b.logo{font-size:20px;letter-spacing:2px}#top .c{flex:1;min-width:200px}#top .c small{display:block;opacity:.75}
+#pg{width:220px}#pg div{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}#pg i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .4s}
+#app{flex:1;display:flex;min-height:0}
+#steps{width:270px;background:#fff;border-right:1px solid #d5dbe3;padding:12px;overflow:auto}
+#steps h3,#info h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5b6b7d}
+#steps ol{margin:0;padding-left:20px;font-size:13px}#steps li{margin:5px 0;color:#7a8794}#steps li.on{color:#0f2a4a;font-weight:600}#steps li.ok{color:#2e7d32;text-decoration:line-through}
+#cv{flex:1;position:relative;min-width:0}#cv canvas{display:block}
+#info{width:330px;background:#fff;border-left:1px solid #d5dbe3;padding:14px;overflow:auto}
+#info h2{margin:0 0 6px;font-size:18px;color:#0f2a4a}#info h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;color:#5b6b7d}
+.risk{background:#fff3e0;border-left:4px solid #e65100;padding:8px;margin-top:12px;border-radius:3px;color:#7a2e00}
+.act{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:5px;background:#0f2a4a;color:#fff;font-size:14px;cursor:pointer;text-align:left}.act:hover{background:#1c4a7d}
+#bot{background:#fff;border-top:1px solid #d5dbe3;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#5b6b7d}
+#bot .t{flex:1;min-width:220px}#bot button{padding:7px 12px;border:1px solid #0f2a4a;background:#fff;color:#0f2a4a;border-radius:5px;cursor:pointer;font-weight:600}#bot button:hover{background:#0f2a4a;color:#fff}
+#task{font-weight:700;color:#0f2a4a}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:620px;padding:12px 18px;border-radius:6px;color:#fff;font-weight:600;box-shadow:0 4px 16px #0004;display:none;z-index:5}
+#toast.ok{background:#2e7d32}#toast.bad{background:#c62828}#toast.inf{background:#0f2a4a}
+#end{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#end div{background:#fff;padding:28px;border-radius:10px;max-width:440px}
+.nogl{padding:40px;color:#c62828;font-size:16px}
+@media(max-width:900px){#app{flex-direction:column}#steps{display:none}#info{width:auto;max-height:38vh;border-left:0;border-top:1px solid #d5dbe3}#pg{width:100%}}
+</style></head><body>
+<div id="top"><b class="logo">INFOSET</b><div class="c"><b>Prevención de Riesgos Eléctricos (SSOMA)</b><small>Práctica: Intervención segura de un tablero eléctrico (peligros, LOTO, EPP) y respuesta ante accidente eléctrico</small></div><div id="pg"><small id="pgt">Progreso 0 %</small><div><i id="pgb"></i></div></div></div>
+<div id="app"><div id="steps"><h3>Secuencia de la práctica</h3><ol id="sl"></ol></div><div id="cv"></div>
+<div id="info"><h3>Información del objeto</h3><div id="ib"><p>Haga clic en cualquier objeto resaltado para ver su descripción, uso correcto y riesgos. Luego ejecute la acción correspondiente en el orden correcto. Empiece buscando las condiciones inseguras de la sala.</p></div></div></div>
+<div id="bot"><div class="t"><span id="task"></span><br>Mouse: izq. = rotar · rueda = zoom · der. = mover · doble clic = enfocar objeto</div><button id="rc">RESET CAMERA</button><button id="rs">REINICIAR SIMULACIÓN</button></div>
+<div id="toast"></div><div id="end"><div id="eb"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('cv');
+if(typeof THREE==='undefined'||!THREE.OrbitControls){cv.innerHTML='<div class="nogl">No se pudo cargar Three.js. Verifique su conexión a Internet (CDN jsdelivr) y recargue la página.</div>';return;}
+var renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){cv.innerHTML='<div class="nogl">WebGL no está disponible en este navegador o equipo. Active la aceleración por hardware o use Chrome/Edge/Firefox actualizados.</div>';return;}
+renderer.shadowMap.enabled=true;cv.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0xdde4ec);scene.fog=new THREE.Fog(0xdde4ec,28,52);
+var camera=new THREE.PerspectiveCamera(50,1,.1,100),HOME=new THREE.Vector3(1,7,11),HT=new THREE.Vector3(0,1,-3);
+camera.position.copy(HOME);
+var ctl=new THREE.OrbitControls(camera,renderer.domElement);ctl.target.copy(HT);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=2;ctl.maxDistance=28;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.75));
+var sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);var sc=sun.shadow.camera;sc.left=-15;sc.right=15;sc.top=11;sc.bottom=-11;scene.add(sun);
+/* ---------- helpers ---------- */
+function M(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r,metalness:m||0});}
+function B(w,h,d,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function C(rt,rb,h,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function G(x,y,z){var g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;}
+function lbl(t,w,h,fg,bg,px){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);var f=Math.min(c.height*.62,px*2);x.font='bold '+f+'px Arial';while(x.measureText(t).width>c.width*.9&&f>8){f-=2;x.font='bold '+f+'px Arial';}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(t,c.width/2,c.height/2+f*.04);var tx=new THREE.CanvasTexture(c);tx.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));}
+function person(torso,hel){var g=new THREE.Group();B(.16,.8,.2,0x2b3a55,-.11,.4,0,g);B(.16,.8,.2,0x2b3a55,.11,.4,0,g);B(.45,.6,.26,torso,0,1.1,0,g);var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(0,1.58,0);g.add(h);var hh=new THREE.Mesh(new THREE.SphereGeometry(.18,16,10,0,6.3,0,1.5),M(hel));hh.position.set(0,1.62,0);g.add(hh);return g;}
+var objs=[];
+function reg(g,d){g.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(g),s=new THREE.Vector3(),c=new THREE.Vector3();b.getSize(s);b.getCenter(c);var h=new THREE.Mesh(new THREE.BoxGeometry(s.x+.3,s.y+.3,s.z+.3),new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c).sub(g.position);g.add(h);g.userData=d;objs.push(g);return g;}
+function tag(x,y,z,t){var m=lbl(t,1.5,.32,'#fff','#c62828',30);m.position.set(x,y,z);m.visible=false;scene.add(m);return m;}
+var st=0;
+/* ---------- entorno ---------- */
+B(28,.2,18,0xb9bfc7,0,-.1,0,null,.9);B(28,5,.3,0xeef1f5,0,2.5,-6.2);B(.3,5,18,0xe6eaef,-14,2.5,0);
+var bn=lbl('SALA ELÉCTRICA · MANTENIMIENTO DE TABLERO',9,.9,'#fff','#0f2a4a',26);bn.position.set(0,3.9,-5.93);scene.add(bn);
+/* ---------- tablero principal ---------- */
+var tb=G(0,0,-5.6);B(3.2,2.3,.5,0x78909c,0,1.15,0,tb,.5,.4);B(3,2.1,.04,0x546e7a,0,1.15,.27,tb);
+var lamp=C(.07,.07,.06,0x2e7d32,-1.2,1.9,.3,tb);lamp.rotation.x=Math.PI/2;lamp.material.emissive=new THREE.Color(0x2e7d32);lamp.material.emissiveIntensity=1;lamp.userData.noEm=true;
+for(var i=0;i<6;i++)B(.2,.28,.06,i%2?0x222:0x9e9e9e,-.9+i*.36,1.4,.3,tb);
+var terms=[];for(var i=0;i<4;i++){var tm=B(.14,.14,.06,0xff6f00,-.5+i*.35,.8,.3,tb);tm.userData.noEm=true;terms.push(tm);}
+var tl=lbl('CONTACTOR · BORNES',1.3,.2,'#000','#f2c200',24);tl.position.set(0,1.05,.3);tb.add(tl);
+reg(tb,{n:'Tablero eléctrico de distribución',desc:'Tablero con interruptores, contactor y bornes de un circuito que alimenta un motor. Un borne flojo en el contactor requiere intervención.',use:'Es una fuente de energía peligrosa: antes de intervenirlo se identifican las fuentes, se desenergiza, aísla, bloquea y etiqueta, y se verifica ausencia de tensión.',risk:'Contacto con partes energizadas: quemaduras severas, fibrilación ventricular, paro cardiorrespiratorio, arco eléctrico, incendio o muerte.',acts:[['Identificar las fuentes de energía','sources',null],['Ejecutar el trabajo: ajustar bornes flojos','work',null]]});
+/* seccionador */
+var sc2=G(2.7,1.4,-5.55);B(.6,.9,.2,0x455a64,0,0,0,sc2,.5,.4);var hp=new THREE.Group();hp.position.set(0,0,.12);sc2.add(hp);B(.12,.5,.1,0xc62828,0,.28,0,hp);var scl=lbl('SECCIONADOR',.55,.16,'#fff','#263238',22);scl.position.set(0,.35,.11);sc2.add(scl);
+var lockM=new THREE.Mesh(new THREE.TorusGeometry(.09,.025,8,16),M(0xf2c200,.3,.7));lockM.position.set(.3,-.1,.15);lockM.visible=false;sc2.add(lockM);var lockB=B(.12,.1,.05,0xf2c200,.3,-.2,.15,sc2);lockB.visible=false;
+var tagM=lbl('NO ENERGIZAR',.4,.2,'#fff','#c62828',22);tagM.position.set(.3,-.38,.16);tagM.visible=false;sc2.add(tagM);
+reg(sc2,{n:'Seccionador / interruptor general',desc:'Dispositivo de desconexión que corta el suministro eléctrico hacia el tablero. Palanca arriba = energizado.',use:'En LOTO se abre (aislamiento físico) después de desenergizar el equipo, y luego se bloquea con candado y se etiqueta. Se vuelve a cerrar solo al final, con todos fuera de peligro.',risk:'Si no se bloquea, otro trabajador puede reactivarlo accidentalmente mientras alguien trabaja en el tablero.',acts:[['Abrir el seccionador (aislamiento físico)','isolate',null],['Cerrar el seccionador (reenergizar)','energize',null]]});
+/* condensadores */
+var kp=G(-2.6,0,-5.3);C(.2,.2,.6,0x1565c0,-.25,.3,0,kp);C(.2,.2,.6,0x1565c0,.25,.3,0,kp);var kl=C(.06,.06,.05,0xffb300,0,.7,.2,kp);kl.material.emissive=new THREE.Color(0xffb300);kl.userData.noEm=true;
+reg(kp,{n:'Banco de condensadores (energía residual)',desc:'Los capacitores eléctricos pueden conservar energía almacenada incluso después de desconectar la alimentación principal.',use:'Antes de intervenir se debe liberar o controlar de forma segura la energía residual, siguiendo el procedimiento.',risk:'Descarga eléctrica por energía residual aunque el equipo esté apagado y bloqueado.',acts:[['Liberar la energía residual','discharge',null]]});
+/* motor y botonera */
+var mo=G(-6.5,0,-2.5);B(1.6,.1,1,0x555,0,.05,0,mo);C(.4,.4,1.2,0x1c4a7d,0,.55,0,mo,.4,.4).rotation.z=Math.PI/2;var fan=new THREE.Group();fan.position.set(.75,.55,0);mo.add(fan);for(var i=0;i<4;i++){var bl=B(.04,.6,.12,0x9e9e9e,0,0,0,fan);bl.rotation.z=i*Math.PI/4;}
+reg(mo,{n:'Motor eléctrico del transportador',desc:'Equipo alimentado por el tablero. Mientras esté en marcha, la intervención aguas arriba es peligrosa.',use:'Se detiene con el procedimiento operativo establecido antes de aislar la energía.',risk:'Arranque inesperado: atrapamiento, golpes o contacto eléctrico.',acts:[]});
+var bt=G(-4.6,0,-3);B(.5,1.1,.4,0x455a64,0,.55,0,bt);B(.12,.12,.06,0x2e7d32,-.1,.9,.22,bt);var stp=B(.12,.12,.06,0xc62828,.1,.9,.22,bt);var btl=lbl('PARADA / MARCHA',.45,.14,'#fff','#263238',20);btl.position.set(0,.65,.21);bt.add(btl);
+reg(bt,{n:'Botonera de parada del motor',desc:'Mando local del motor con pulsadores de marcha y parada.',use:'Primero se desenergiza el equipo apagándolo con sus procedimientos operativos (parada); luego se aísla en el seccionador.',risk:'Apagar no es suficiente: el equipo sigue conectado a la fuente hasta que se aísle y bloquee.',acts:[['Parar el motor (desenergizar el equipo)','stop',null]]});
+/* canaleta (distractor correcto) */
+var cn=G(0,0,0);var cc=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-1.6,1.2,-5.3),new THREE.Vector3(-3,.9,-4.6),new THREE.Vector3(-5.6,.9,-3),new THREE.Vector3(-6.3,.85,-2.6)]),30,.05,8),M(0x4a5560));cc.castShadow=true;cn.add(cc);
+reg(cn,{n:'Cable canalizado hacia el motor',desc:'Conductor en tubería metálica, con aislamiento íntegro y sin partes expuestas.',use:'Instalación en buen estado: no es una condición insegura.',risk:'Cualquier modificación improvisada podría convertirlo en un riesgo.',acts:[['Marcar como peligro','mark',null]]});
+/* la zona de clic de la canaleta se limita a 3 cubos pequeños: el cuadro grande bloqueaba condensadores, botonera y motor */
+(function(){cn.remove(cn.children[cn.children.length-1]);[[-2.3,1.05,-4.95],[-4.3,.9,-3.8],[-5.9,.88,-2.8]].forEach(function(p){var h=new THREE.Mesh(new THREE.BoxGeometry(.5,.4,.5),new THREE.MeshBasicMaterial({visible:false}));h.position.set(p[0],p[1],p[2]);cn.add(h);});})();
+/* ---------- peligros ---------- */
+var hz=[];
+var h1=G(-1.3,0,-3.6);var cab=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.7,.05,0),new THREE.Vector3(-.2,.06,.2),new THREE.Vector3(.3,.05,-.1),new THREE.Vector3(.8,.07,.2)]),20,.04,6),M(0x111111));h1.add(cab);B(.2,.03,.03,0xb87333,.85,.07,.2,h1,.3,.8);B(.12,.03,.03,0xb87333,.9,.09,.15,h1,.3,.8);
+reg(h1,{n:'Cable con aislamiento dañado',desc:'Cable en el piso con el aislamiento deteriorado y conductor de cobre a la vista.',use:'Condición insegura: debe reportarse, señalizarse y repararse o reemplazarse por personal autorizado. Nunca usar cables dañados.',risk:'Contacto directo con partes energizadas, cortocircuito e incendio. El peligro eléctrico muchas veces no es visible.',acts:[['Marcar como peligro','mark',null]]});h1.userData.hz=1;
+var h2=G(3.6,0,-3.4);B(.8,.1,.25,0xeeeeee,0,.05,0,h2);for(var i=0;i<4;i++){B(.1,.1,.2,0x222,-.3+i*.2,.15,.05,h2);}[-.3,0,.3].forEach(function(x,i){var t=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x,.1,.1),new THREE.Vector3(x+.2,.06,.5),new THREE.Vector3(x-.3,.05,1)]),12,.025,5),M(i==1?0xf2c200:0x222));h2.add(t);});B(.12,.04,.12,0x222,.1,.12,0,h2);
+reg(h2,{n:'Regleta sobrecargada con empalmes improvisados',desc:'Varias conexiones en una sola regleta, con cables unidos con cinta aislante.',use:'Condición insegura: las conexiones improvisadas y la sobrecarga deben corregirse con instalaciones adecuadas.',risk:'Sobrecalentamiento de cables, cortocircuito e incendio eléctrico.',acts:[['Marcar como peligro','mark',null]]});h2.userData.hz=1;
+var h3=G(.8,0,-4.1);var pd=new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,.02,24),new THREE.MeshStandardMaterial({color:0x4aa3d8,transparent:true,opacity:.6,roughness:.1}));pd.position.y=.015;h3.add(pd);
+reg(h3,{n:'Charco de agua frente al tablero',desc:'Humedad en el piso junto a equipos energizados.',use:'Condición insegura: eliminar la fuente de humedad y secar la zona antes de trabajar.',risk:'La humedad aumenta mucho la probabilidad de electrocución y de caídas por reacción involuntaria.',acts:[['Marcar como peligro','mark',null]]});h3.userData.hz=1;
+var h4=G(6,0,-5.6);B(1,1.4,.4,0x78909c,0,.7,0,h4,.5,.4);B(.8,1.1,.04,0x37474f,0,.75,.2,h4);for(var i=0;i<3;i++)B(.14,.14,.06,0xb87333,-.25+i*.25,.9,.24,h4);B(.9,.04,.04,0x111,0,1.4,.2,h4);
+reg(h4,{n:'Tablero secundario sin tapa ni señalización',desc:'Tablero con la tapa retirada, bornes expuestos y sin señal de peligro eléctrico.',use:'Condición insegura: colocar tapa, señalizar «Peligro: riesgo eléctrico» y restringir el acceso.',risk:'Contacto accidental con partes energizadas por personal que no lo espera.',acts:[['Marcar como peligro','mark',null]]});h4.userData.hz=1;
+/* ---------- conos ---------- */
+var cones=G(7.8,0,1.5),cn4=[];for(var i=0;i<4;i++){var c=new THREE.Group();cones.add(c);C(.02,.16,.6,0xff6d00,0,.3,0,c);B(.4,.04,.4,0x222,0,.02,0,c);c.position.set(i*.45,0,(i%2)*.3);cn4.push(c);}
+reg(cones,{n:'Conos y cinta de delimitación',desc:'Elementos para delimitar físicamente el área de riesgo eléctrico.',use:'Delimitar el perímetro de trabajo con cinta y señal «Peligro: riesgo eléctrico» para impedir el ingreso de personal ajeno.',risk:'Sin delimitación, otras personas pueden ingresar a una zona con energía peligrosa.',acts:[['Delimitar y señalizar el área','delimit',null]]});
+var tapes=[];[[-3.5,-5,3.5,-5],[3.5,-5,3.5,-1.8],[3.5,-1.8,-3.5,-1.8],[-3.5,-1.8,-3.5,-5]].forEach(function(p){var l=Math.hypot(p[2]-p[0],p[3]-p[1]);var t=B(l,.05,.03,0xf2c200,(p[0]+p[2])/2,.9,(p[1]+p[3])/2);t.rotation.y=-Math.atan2(p[3]-p[1],p[2]-p[0]);t.visible=false;tapes.push(t);});
+var sgn=G(0,0,-1.8);var sgp=C(.03,.03,1.6,0x555,0,.8,0,sgn);var sgl=lbl('⚠ PELIGRO: RIESGO ELÉCTRICO',1.5,.5,'#000','#f2c200',34);sgl.position.set(0,1.6,0);sgn.add(sgl);sgn.visible=false;
+/* ---------- fuentes de energía: etiquetas ---------- */
+var SRC=[tag(2.7,2.5,-5.3,'ALIMENTACIÓN PRINCIPAL'),tag(-4.6,1.8,-3,'CIRCUITO DE CONTROL / MOTOR'),tag(-2.6,1.3,-5.1,'ENERGÍA RESIDUAL')];
+/* ---------- kit LOTO ---------- */
+var lk=G(4.6,0,-1.2);B(1.1,.75,.7,0x8d6e63,0,.37,0,lk);var lkm=new THREE.Mesh(new THREE.TorusGeometry(.08,.02,8,16),M(0xf2c200,.3,.7));lkm.position.set(-.2,.85,0);lk.add(lkm);B(.14,.1,.06,0xf2c200,-.2,.78,0,lk);var lkt=lbl('NO ENERGIZAR',.3,.18,'#fff','#c62828',20);lkt.position.set(.2,.76,.36);lk.add(lkt);
+reg(lk,{n:'Kit de bloqueo y etiquetado (candado y tarjeta)',desc:'Candado de seguridad personal y etiqueta de advertencia (nombre del responsable, fecha, tipo de trabajo y «No energizar»).',use:'Cada trabajador coloca su propio candado en el dispositivo de bloqueo del seccionador abierto y luego la etiqueta (tag out). Solo quien lo colocó lo retira, al terminar.',risk:'Retirar bloqueos sin autorización es una de las causas de accidentes graves por reactivación accidental.',acts:[['Colocar candado personal (bloqueo)','lock',null],['Colocar etiqueta «No energizar»','tag',null],['Retirar candado y etiqueta','unlock',null]]});
+/* ---------- EPP ---------- */
+var pp=G(-8,0,-1);B(1.6,.08,.5,0x4a5560,0,1.2,0,pp);B(.06,1.2,.06,0x4a5560,-.7,.6,0,pp);B(.06,1.2,.06,0x4a5560,.7,.6,0,pp);var hm=new THREE.Mesh(new THREE.SphereGeometry(.2,14,10,0,6.3,0,1.5),M(0x1565c0));hm.position.set(-.5,1.25,0);pp.add(hm);B(.25,.3,.08,0xff8f00,-.1,1.4,0,pp);B(.3,.3,.04,0x90caf9,.3,1.45,.05,pp).material.transparent=true;B(.2,.15,.3,0x333,.6,1.3,0,pp);var ppl=lbl('EPP ELÉCTRICO',1.2,.25,'#fff','#0f2a4a',26);ppl.position.set(0,1.75,.05);pp.add(ppl);
+reg(pp,{n:'Estación de EPP para riesgo eléctrico',desc:'Guantes dieléctricos, casco dieléctrico, protección facial/pantalla contra arco y calzado de seguridad dieléctrico.',use:'Inspeccionar cada pieza antes de usarla (guantes: perforaciones, grietas, deterioro, humedad) y colocarse el EPP adecuado al nivel de riesgo. El EPP complementa, no reemplaza, el LOTO.',risk:'Un guante deteriorado pierde su protección y da una falsa sensación de seguridad. El EPP no elimina el peligro eléctrico.',acts:[['Inspeccionar el EPP antes de usarlo','ppe_inspect',null],['Colocarse el EPP completo','ppe_wear',null]]});
+var op=person(0x37474f,0x1565c0);op.position.set(-.6,0,-3.2);op.visible=false;scene.add(op);B(.3,.2,.04,0x90caf9,0,1.52,-.18,op).material.transparent=true;
+/* ---------- detector de tensión ---------- */
+var dt=G(-2.2,0,-1);B(.9,.75,.6,0x8d6e63,0,.37,0,dt);B(.35,.5,.12,0xff6f00,0,.95,0,dt);var dsp=lbl('-- V',.25,.12,'#00e676','#111',30);dsp.position.set(0,1.05,.07);dt.add(dsp);var dspc=dsp.material;
+reg(dt,{n:'Multímetro / detector de tensión',desc:'Instrumento adecuado para comprobar que no exista tensión eléctrica ni energía residual en el sistema.',use:'Es obligatorio verificar la ausencia de energía antes de iniciar el trabajo. Nunca debe asumirse que un equipo está desenergizado solo porque fue apagado o bloqueado.',risk:'Omitir esta verificación es una de las causas de accidentes por equipos con energía no identificada.',acts:[['Verificar ausencia de tensión','verify',null]]});
+/* ---------- herramientas ---------- */
+var tbn=G(1.2,0,-.9);B(2,.75,.7,0x8d6e63,0,.37,0,tbn);
+var t1=G(.9,.9,-.9);var s1=C(.015,.015,.35,0xb0bec5,0,.2,0,t1,.3,.9);s1.rotation.z=1.3;var s1h=C(.04,.04,.14,0x78909c,-.2,.2,0,t1);s1h.rotation.z=Math.PI/2;
+reg(t1,{n:'Destornillador metálico sin aislamiento',desc:'Herramienta común con mango metálico sin recubrimiento dieléctrico.',use:'No debe usarse en trabajos eléctricos.',risk:'Una herramienta metálica sin aislamiento puede convertirse en conductor: descargas, cortocircuitos, quemaduras o electrocución.',acts:[['Tomar esta herramienta','tool',null]]});t1.userData.ins=0;
+var t2=G(1.5,.9,-.9);var s2=C(.015,.015,.35,0xb0bec5,0,.2,0,t2,.3,.9);s2.rotation.z=1.3;var s2h=C(.045,.045,.16,0xf2c200,-.2,.2,0,t2);s2h.rotation.z=Math.PI/2;C(.047,.047,.06,0xc62828,-.12,.2,0,t2).rotation.z=Math.PI/2;
+reg(t2,{n:'Destornillador aislado (dieléctrico)',desc:'Herramienta con recubrimiento dieléctrico diseñado para trabajo eléctrico.',use:'Inspeccionar antes de usar y emplear solo dentro de los límites de seguridad. Siempre se complementa con desenergización, LOTO, EPP y señalización.',risk:'Las herramientas aisladas no eliminan completamente el riesgo eléctrico.',acts:[['Tomar esta herramienta','tool',null]]});t2.userData.ins=1;
+/* ---------- accidente (fase 3) ---------- */
+var vc=G(6.2,0,-4.2);var vp=person(0xe65100,0xf2c200);vp.rotation.z=-Math.PI/2;vp.position.set(-.8,.2,.3);vc.add(vp);var wire=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0,.9,-1.2),new THREE.Vector3(-.1,.5,-.6),new THREE.Vector3(-.35,.3,.1)]),16,.03,6),M(0x111111));vc.add(wire);
+reg(vc,{n:'Compañero en contacto con un cable energizado',desc:'Trabajador que tocó el tablero secundario sin tapa y permanece en contacto con una parte energizada.',use:'1) Evaluar la escena sin tocarlo. 2) Desenergizar de inmediato si hay condiciones seguras. 3) Solo entonces verificar su estado, pedir ayuda médica y brindar primeros auxilios básicos.',risk:'Mientras exista energía activa, su cuerpo puede seguir conduciendo electricidad: si usted lo toca, también será electrocutado.',acts:[['Evaluar la escena sin tocar a la víctima','e_assess',null],['Tocar a la víctima para separarla','touch',null],['Verificar estado, pedir ayuda médica y dar primeros auxilios','aid',null]]});vc.visible=false;
+var es=G(7.5,1.3,-5.8);C(.22,.22,.05,0xffeb3b,0,0,0,es).rotation.x=Math.PI/2;var esb=C(.12,.12,.1,0xc62828,0,0,.06,es);esb.rotation.x=Math.PI/2;var esl=lbl('PARADA DE EMERGENCIA',.8,.16,'#fff','#c62828',22);esl.position.set(0,-.35,.03);es.add(esl);
+reg(es,{n:'Parada de emergencia / interruptor general',desc:'Dispositivo para desenergizar rápidamente el sistema ante una emergencia eléctrica.',use:'Se usa para eliminar la fuente de energía de forma inmediata y controlada, siempre que existan condiciones seguras. Debe aplicarla personal capacitado.',risk:'Mantener energizado el sistema durante una emergencia aumenta el riesgo de electrocución, arco eléctrico, incendio y nuevas víctimas.',acts:[['Desenergizar de emergencia','estop',null]]});
+var aring=new THREE.Mesh(new THREE.RingGeometry(.5,.6,24),new THREE.MeshBasicMaterial({color:0x2e7d32,side:THREE.DoubleSide}));aring.rotation.x=-Math.PI/2;aring.position.set(5.4,.05,-4);aring.visible=false;scene.add(aring);
+var SPK=(function(){var n=60,g=new THREE.BufferGeometry(),p=new Float32Array(n*3),v=[],l=[];for(var i=0;i<n;i++){p[i*3+1]=-50;v.push(new THREE.Vector3());l.push(0);}g.setAttribute('position',new THREE.BufferAttribute(p,3));var pt=new THREE.Points(g,new THREE.PointsMaterial({color:0xffe34a,size:.1}));pt.frustumCulled=false;scene.add(pt);var k=0;return{emit:function(o){var i=k++%n;p[i*3]=o.x;p[i*3+1]=o.y;p[i*3+2]=o.z;v[i].set((Math.random()-.5)*3,1+Math.random()*2,(Math.random()-.5)*3);l[i]=.5;},upd:function(dt){for(var i=0;i<n;i++){if(l[i]>0){l[i]-=dt;v[i].y-=7*dt;p[i*3]+=v[i].x*dt;p[i*3+1]+=v[i].y*dt;p[i*3+2]+=v[i].z*dt;if(l[i]<=0||p[i*3+1]<0)p[i*3+1]=-50;}}g.attributes.position.needsUpdate=true;}};})();
+/* ---------- animación ---------- */
+var tws=[];function tw(o,p,x,y,z,ms,cb){tws.push({o:o,p:p,a:o[p].clone(),b:new THREE.Vector3(x,y,z),t:0,d:ms||900,cb:cb});}
+var nws=[];function nw(o,p,to,ms){nws.push({o:o,p:p,a:o[p],b:to,t:0,d:ms||600});}
+var spin=3,spinT=3,sparking=false;
+/* ---------- estado y pasos ---------- */
+var cur=0,cnt=0,errs=0,busy=false,sel=null,hov=null,flash=null,T0=Date.now();
+var S=[
+{k:'mark',n:4,t:'Identificar las 4 condiciones inseguras de la sala',ok:'Identificar peligros es el primer paso: reconocer condiciones inseguras permite controlarlas antes de que causen un accidente.'},
+{k:'delimit',t:'Delimitar y señalizar el área de trabajo',ok:'Correcto: la cinta y la señal impiden el ingreso de personal ajeno a la zona de riesgo.'},
+{k:'sources',t:'Identificar las fuentes de energía (LOTO 1)',ok:'Correcto: se reconocieron la alimentación principal, el circuito de control del motor y la energía residual de los condensadores.'},
+{k:'stop',t:'Desenergizar el equipo: parar el motor (LOTO 2)',ok:'Correcto: el equipo se apaga con el procedimiento operativo. Pero apagar no basta: sigue conectado a la fuente.'},
+{k:'isolate',t:'Aislar físicamente: abrir el seccionador (LOTO 3)',ok:'Correcto: el seccionador abierto separa físicamente el tablero de la fuente de energía.'},
+{k:'lock',t:'Bloquear con candado personal (LOTO 4)',ok:'Correcto: el candado impide que alguien reactive el seccionador mientras usted trabaja.'},
+{k:'tag',t:'Etiquetar «No energizar» (LOTO 5)',ok:'Correcto: la etiqueta informa que el equipo está fuera de servicio y que hay personas trabajando.'},
+{k:'discharge',t:'Liberar la energía residual (LOTO 6)',ok:'Correcto: los condensadores pueden conservar energía aunque se desconecte la alimentación principal.'},
+{k:'ppe_inspect',t:'Inspeccionar el EPP antes de usarlo',ok:'Correcto: guantes sin perforaciones, grietas, deterioro ni humedad; casco sin grietas; protección facial y calzado dieléctrico en buen estado.'},
+{k:'ppe_wear',t:'Colocarse el EPP completo',ok:'Correcto: el EPP reduce las consecuencias de una exposición accidental, pero no elimina el peligro.'},
+{k:'verify',t:'Verificar ausencia de tensión con instrumento (LOTO 7)',ok:'Correcto: 0,0 V. Nunca se asume que un equipo está desenergizado solo por haberlo apagado o bloqueado.'},
+{k:'tool',t:'Tomar la herramienta aislada correcta',chk:function(g){return g.userData.ins?null:'Una herramienta metálica sin aislamiento puede convertirse en conductor: descargas, cortocircuitos, quemaduras o electrocución. Use herramienta aislada.';},ok:'Correcto: herramienta con recubrimiento dieléctrico, inspeccionada antes de usar.'},
+{k:'work',t:'Ejecutar el trabajo: ajustar los bornes flojos',ok:'Trabajo completado de forma segura: sistema aislado, bloqueado, verificado y con EPP y herramienta aislada.'},
+{k:'unlock',t:'Retirar candado y etiqueta (solo quien los colocó)',ok:'Correcto: solo el trabajador que colocó su candado puede retirarlo, tras verificar que todos están fuera de peligro.'},
+{k:'energize',t:'Reenergizar: cerrar el seccionador',ok:'Correcto: el sistema vuelve a operar con control. Pero ahora ocurre una emergencia en otra zona…',enter:null},
+{k:'e_assess',t:'EMERGENCIA: evaluar la escena sin tocar a la víctima',enter:function(){startEmergency();},ok:'Correcto: no se toca a la víctima mientras exista energía activa. La seguridad del rescatista es prioritaria.'},
+{k:'estop',t:'Desenergizar de emergencia',ok:'Correcto: eliminada la fuente de energía, el rescate es seguro.'},
+{k:'aid',t:'Verificar estado, pedir ayuda médica y dar primeros auxilios',ok:'Correcto: con la energía cortada se puede atender a la víctima y solicitar ayuda médica.'}];
+var DANGER={mark:'Ya identificó las condiciones inseguras.',delimit:'Primero identifique los peligros de la sala.',sources:'Antes hay que delimitar el área.',stop:'Primero identifique las fuentes de energía.',isolate:'Primero se desenergiza el equipo (parada).',lock:'No se bloquea sin haber aislado la energía: abra el seccionador primero.',tag:'Primero coloque el candado de bloqueo.',discharge:'Complete antes bloqueo y etiquetado.',ppe_inspect:'Antes complete la liberación de energía residual.',ppe_wear:'Primero inspeccione el EPP.',verify:'Debe colocarse el EPP antes de comprobar la ausencia de tensión. Nunca asuma que el equipo está desenergizado.',tool:'Primero verifique la ausencia de tensión.',work:'PELIGRO: no se interviene sin LOTO completo, EPP, verificación de ausencia de tensión y herramienta aislada.',unlock:'El trabajo aún no ha terminado.',energize:'Primero retire candado y etiqueta.',e_assess:'Aún no hay emergencia.',estop:'Primero evalúe la escena sin tocar a la víctima.',aid:'Antes de atender a la víctima hay que cortar la energía.',touch:'PELIGRO MORTAL: NO toque a la víctima mientras exista energía activa; usted también sería electrocutado. Primero desenergice.'};
+function toast(m,c,ms){var t=document.getElementById('toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},ms||4500);}
+var $=function(i){return document.getElementById(i);};
+function ui(){var h='';S.forEach(function(s,i){h+='<li class="'+(i<cur?'ok':i==cur?'on':'')+'">'+s.t+(i==cur&&s.n?' ('+cnt+'/'+s.n+')':'')+'</li>';});$('sl').innerHTML=h;var p=Math.round(cur/S.length*100);$('pgb').style.width=p+'%';$('pgt').textContent='Progreso '+p+' % · Errores: '+errs;$('task').textContent=cur<S.length?'Paso '+(cur+1)+'/'+S.length+': '+S[cur].t:'Práctica completada';var li=$('sl').querySelector('.on');if(li&&li.scrollIntoView)li.scrollIntoView({block:'nearest'});}
+function em(g){var hx=flash&&flash.g===g?flash.c:g===sel?0x1a3a7a:g===hov?0x2a6ad0:0;g.traverse(function(m){if(m.isMesh&&m.material.emissive&&!m.userData.noEm)m.material.emissive.setHex(hx);});}
+function fl3(g,c){flash={g:g,c:c};em(g);setTimeout(function(){flash=null;em(g);},700);}
+function showInfo(g){var d=g.userData;var h='<h2>'+d.n+'</h2><h4>Descripción</h4>'+d.desc+'<h4>Uso correcto</h4>'+d.use+'<div class="risk"><b>⚠ Riesgos y seguridad:</b> '+d.risk+'</div>';d.acts.forEach(function(a,i){h+='<button class="act" data-i="'+i+'">▶ '+a[0]+'</button>';});if(!d.acts.length)h+='<p style="color:#7a8794;margin-top:12px">Objeto informativo: no requiere acción en esta práctica.</p>';$('ib').innerHTML=h;var bs=$('ib').querySelectorAll('.act');for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){act(d.acts[+b.dataset.i][1],g);};})(bs[i]);}
+function select(g){var o=sel;sel=g;if(o)em(o);if(g){em(g);showInfo(g);}}
+function adv(){cur++;cnt=0;ui();if(cur>=S.length){finish();return;}if(S[cur].enter)S[cur].enter();}
+function err(m,g){errs++;fl3(g,0xc62828);toast('✖ '+m,'bad',6000);ui();}
+function startEmergency(){vc.visible=true;sparking=true;setTimeout(function(){toast('⚡ ¡EMERGENCIA! Un compañero tocó el tablero sin tapa y está en contacto con un cable energizado.','bad',6000);},1200);}
+function act(k,g){
+ if(busy){toast('Hay una acción en curso…','inf',1400);return;}
+ if(cur>=S.length)return;var s=S[cur];
+ if(k!==s.k){err('Orden incorrecto. '+(DANGER[k]||'')+' Paso actual: '+s.t+'.',g);return;}
+ var ok=s.ok;
+ if(k==='mark'){if(!g.userData.hz){err('Esta instalación está en buen estado: cable canalizado con aislamiento íntegro. No es una condición insegura.',g);return;}if(g.userData.marked){toast('Esta condición ya fue marcada.','inf');return;}g.userData.marked=true;cnt++;var m=lbl('⚠',.5,.5,'#fff','#c62828',60);var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);m.position.set(c.x,b.max.y+.5,c.z+.3);scene.add(m);fl3(g,0xc62828);ok='✔ Peligro marcado: '+g.userData.n+' ('+(cnt)+'/'+s.n+')';if(cnt<s.n){toast(ok,'ok',2600);ui();showInfo(g);return;}ok='✔ Las 4 condiciones inseguras fueron identificadas: cable dañado, conexiones improvisadas, humedad y tablero sin tapa ni señal.';fl3(g,0x2e7d32);toast(ok,'ok',5600);adv();return;}
+ if(k==='tool'){var m2=s.chk(g);if(m2){err(m2,g);return;}tw(g,'position',.2,1.1,-5,1200);}
+ if(k==='delimit'){var tg=[[-3.5,-5],[3.5,-5],[3.5,-1.8],[-3.5,-1.8]];cn4.forEach(function(c,i){tw(c,'position',tg[i][0]-cones.position.x,0,tg[i][1]-cones.position.z,1400);});setTimeout(function(){tapes.forEach(function(t){t.visible=true;});sgn.visible=true;},1400);}
+ if(k==='sources')SRC.forEach(function(m){m.visible=true;});
+ if(k==='stop')spinT=0;
+ if(k==='isolate'){nw(hp.rotation,'x',Math.PI*.75,700);lamp.material.emissive.setHex(0x222222);lamp.material.color.setHex(0x444444);}
+ if(k==='lock'){lockM.visible=true;lockB.visible=true;}
+ if(k==='tag')tagM.visible=true;
+ if(k==='discharge'){kl.material.emissive.setHex(0x222222);kl.material.color.setHex(0x555555);}
+ if(k==='ppe_wear')op.visible=true;
+ if(k==='verify'){var c2=dspc.map;var cvs=document.createElement('canvas');cvs.width=256;cvs.height=128;var x=cvs.getContext('2d');x.fillStyle='#111';x.fillRect(0,0,256,128);x.fillStyle='#00e676';x.font='bold 70px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('0.0 V',128,64);dspc.map=new THREE.CanvasTexture(cvs);dspc.needsUpdate=true;}
+ if(k==='work'){busy=true;fl3(g,0x2e7d32);toast('Ajustando los bornes con herramienta aislada…','inf',2200);setTimeout(function(){terms.forEach(function(t){t.material.color.setHex(0x9e9e9e);});busy=false;toast('✔ '+ok,'ok',5600);adv();},2300);return;}
+ if(k==='unlock'){lockM.visible=false;lockB.visible=false;tagM.visible=false;}
+ if(k==='energize'){nw(hp.rotation,'x',0,700);lamp.material.emissive.setHex(0x2e7d32);lamp.material.color.setHex(0x2e7d32);spinT=3;op.visible=false;}
+ if(k==='estop'){sparking=false;}
+ if(k==='aid'){aring.visible=true;}
+ fl3(g,0x2e7d32);toast('✔ '+ok,'ok',5600);adv();}
+function finish(){var sec=Math.round((Date.now()-T0)/1000);$('eb').innerHTML='<h2 style="margin-top:0;color:#0f2a4a">✅ Práctica completada</h2><p>Identificó peligros eléctricos, aplicó LOTO con EPP y herramienta aislada, y respondió correctamente ante un accidente eléctrico.</p><p><b>Errores:</b> '+errs+'<br><b>Tiempo:</b> '+Math.floor(sec/60)+' min '+sec%60+' s</p><p>'+(errs===0?'Excelente: ejecutó la secuencia sin errores.':'Revise los pasos donde se equivocó y repita la práctica.')+'</p><button class="act" id="e1">Reiniciar simulación</button><button class="act" id="e2" style="background:#607d8b">Seguir explorando</button>';$('end').style.display='flex';$('e1').onclick=reset;$('e2').onclick=function(){$('end').style.display='none';};}
+function reset(){location.reload();}
+/* ---------- entrada ---------- */
+var rc=new THREE.Raycaster(),mo2=new THREE.Vector2(),dn=null,el=renderer.domElement;
+function pick(e){var r=el.getBoundingClientRect();mo2.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mo2,camera);var ms=[];objs.forEach(function(g){if(!g.visible)return;g.traverse(function(m){if(m.isMesh&&m.visible){m.userData.own=g;ms.push(m);}});});var h=rc.intersectObjects(ms,false);return h.length?h[0].object.userData.own:null;}
+el.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};});
+el.addEventListener('pointermove',function(e){if(e.buttons)return;var g=pick(e);if(g!==hov){var o=hov;hov=g;if(o)em(o);if(g)em(g);el.style.cursor=g?'pointer':'default';}});
+el.addEventListener('pointerup',function(e){if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<5&&e.button===0){var g=pick(e);if(g)select(g);}dn=null;});
+el.addEventListener('dblclick',function(e){var g=pick(e);if(g){var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);tw(ctl,'target',c.x,c.y,c.z,700);}});
+window.addEventListener('keydown',function(e){if(e.key==='r'||e.key==='R')camReset();if(e.key==='Escape'){select(null);$('ib').innerHTML='<p>Seleccione un objeto de la escena.</p>';}});
+function camReset(){tw(camera,'position',HOME.x,HOME.y,HOME.z,800);tw(ctl,'target',HT.x,HT.y,HT.z,800);}
+$('rc').onclick=camReset;$('rs').onclick=reset;
+function resize(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+/* ---------- bucle ---------- */
+var clk=new THREE.Clock(),tmin=new THREE.Vector3(-15,0,-7),tmax=new THREE.Vector3(15,3,10),V=new THREE.Vector3(5.5,.9,-4.5);
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05);
+ for(var i=tws.length-1;i>=0;i--){var w=tws[i];w.t+=dt*1000;var k=Math.min(1,w.t/w.d),e=k*k*(3-2*k);w.o[w.p].lerpVectors(w.a,w.b,e);if(k>=1){tws.splice(i,1);if(w.cb)w.cb();}}
+ for(var j=nws.length-1;j>=0;j--){var q=nws[j];q.t+=dt*1000;var kk=Math.min(1,q.t/q.d);q.o[q.p]=q.a+(q.b-q.a)*kk;if(kk>=1)nws.splice(j,1);}
+ spin+=(spinT-spin)*Math.min(1,dt*1.5);fan.rotation.z+=spin*dt*4;
+ if(sparking){if(Math.random()<.6)SPK.emit(V);}SPK.upd(dt);
+ ctl.target.clamp(tmin,tmax);ctl.update();renderer.render(scene,camera);}
+resize();ui();loop();
+})();
+</script></body></html>
