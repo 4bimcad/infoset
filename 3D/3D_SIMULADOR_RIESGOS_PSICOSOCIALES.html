@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFOSET · Simulador 3D · Riesgos Psicosociales en el Trabajo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1d2733;background:#eef1f5;overflow:hidden}
+#top{background:#0f2a4a;color:#fff;padding:8px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#top b.logo{font-size:20px;letter-spacing:2px}#top .c{flex:1;min-width:200px}#top .c small{display:block;opacity:.75}
+#pg{width:220px}#pg div{height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}#pg i{display:block;height:100%;width:0;background:#4fc3f7;transition:width .4s}
+#app{flex:1;display:flex;min-height:0}
+#steps{width:270px;background:#fff;border-right:1px solid #d5dbe3;padding:12px;overflow:auto}
+#steps h3,#info h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5b6b7d}
+#steps ol{margin:0;padding-left:20px;font-size:13px}#steps li{margin:6px 0;color:#7a8794}#steps li.on{color:#0f2a4a;font-weight:600}#steps li.ok{color:#2e7d32;text-decoration:line-through}
+#cv{flex:1;position:relative;min-width:0}#cv canvas{display:block}
+#info{width:340px;background:#fff;border-left:1px solid #d5dbe3;padding:14px;overflow:auto}
+#info h2{margin:0 0 6px;font-size:18px;color:#0f2a4a}#info h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;color:#5b6b7d}
+.risk{background:#fff3e0;border-left:4px solid #e65100;padding:8px;margin-top:12px;border-radius:3px;color:#7a2e00}
+.q{background:#e3f2fd;border-left-color:#1565c0;color:#0d3b66}
+.act{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:5px;background:#0f2a4a;color:#fff;font-size:13px;cursor:pointer;text-align:left}.act:hover{background:#1c4a7d}
+#bot{background:#fff;border-top:1px solid #d5dbe3;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:#5b6b7d}
+#bot .t{flex:1;min-width:220px}#bot button{padding:7px 12px;border:1px solid #0f2a4a;background:#fff;color:#0f2a4a;border-radius:5px;cursor:pointer;font-weight:600}#bot button:hover{background:#0f2a4a;color:#fff}
+#task{font-weight:700;color:#0f2a4a}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);max-width:640px;padding:12px 18px;border-radius:6px;color:#fff;font-weight:600;box-shadow:0 4px 16px #0004;display:none;z-index:5}
+#toast.ok{background:#2e7d32}#toast.bad{background:#c62828}
+#end{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9}#end div{background:#fff;padding:28px;border-radius:10px;max-width:460px}
+.nogl{padding:40px;color:#c62828;font-size:16px}
+@media(max-width:900px){#app{flex-direction:column}#steps{display:none}#info{width:auto;max-height:38vh;border-left:0;border-top:1px solid #d5dbe3}#pg{width:100%}}
+</style></head><body>
+<div id="top"><b class="logo">INFOSET</b><div class="c"><b>Riesgos Psicosociales en el Trabajo</b><small>Práctica: diagnosticar un campamento minero, atender una denuncia de hostigamiento sexual y elaborar el plan de acción</small></div><div id="pg"><small id="pgt">Progreso 0 %</small><div><i id="pgb"></i></div></div></div>
+<div id="app"><div id="steps"><h3>Ruta de la práctica</h3><ol id="sl"></ol></div><div id="cv"></div>
+<div id="info"><h3>Información del objeto</h3><div id="ib"><p>Recorra el campamento y la operación como evaluador. Haga clic en los objetos para analizarlos. Recuerde: no toda condición laboral es un riesgo; importan su intensidad, frecuencia y duración, y la prevención debe centrarse en la organización del trabajo.</p></div></div></div>
+<div id="bot"><div class="t"><span id="task"></span><br>Mouse: izq. = rotar · rueda = zoom · der. = mover · doble clic = enfocar objeto</div><button id="rc">RESET CAMERA</button><button id="rs">REINICIAR SIMULACIÓN</button></div>
+<div id="toast"></div><div id="end"><div id="eb"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+var cv=document.getElementById('cv');
+if(typeof THREE==='undefined'||!THREE.OrbitControls){cv.innerHTML='<div class="nogl">No se pudo cargar Three.js. Verifique su conexión a Internet (CDN jsdelivr) y recargue la página.</div>';return;}
+var renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){cv.innerHTML='<div class="nogl">WebGL no está disponible en este navegador. Active la aceleración por hardware o use Chrome/Edge/Firefox actualizados.</div>';return;}
+renderer.shadowMap.enabled=true;cv.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0xdde4ec);scene.fog=new THREE.Fog(0xdde4ec,30,55);
+var camera=new THREE.PerspectiveCamera(50,1,.1,100),HOME=new THREE.Vector3(1,8,13),HT=new THREE.Vector3(.5,.8,-1);camera.position.copy(HOME);
+var ctl=new THREE.OrbitControls(camera,renderer.domElement);ctl.target.copy(HT);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=1.5;ctl.maxDistance=28;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.75));
+var sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);var sc=sun.shadow.camera;sc.left=-16;sc.right=16;sc.top=11;sc.bottom=-11;scene.add(sun);
+/* helpers */
+function M(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r,metalness:m||0});}
+function B(w,h,d,c,x,y,z,p,r,m){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function C(rt,rb,h,c,x,y,z,p){var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;}
+function G(x,y,z){var g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;}
+function lbl(t,w,h,fg,bg,px){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);var f=Math.min(c.height*.62,px*2);x.font='bold '+f+'px Arial';while(x.measureText(t).width>c.width*.92&&f>8){f-=2;x.font='bold '+f+'px Arial';}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(t,c.width/2,c.height/2+f*.04);var tx=new THREE.CanvasTexture(c);tx.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));}
+function sw(g,o,t,bg){var p=o.geometry.parameters,n=lbl(t,p.width,p.height,bg==='#f9a825'?'#000':'#fff',bg,24);n.position.copy(o.position);n.rotation.copy(o.rotation);g.remove(o);g.add(n);return n;}
+function at(o,x,y,z,p){o.position.set(x,y,z);(p||scene).add(o);return o;}
+function person(torso,hel){var g=new THREE.Group();B(.16,.8,.2,0x2b3a55,-.11,.4,0,g);B(.16,.8,.2,0x2b3a55,.11,.4,0,g);B(.45,.6,.26,torso,0,1.1,0,g);var h=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),M(0xe0b090));h.position.set(0,1.58,0);g.add(h);if(hel){var hh=new THREE.Mesh(new THREE.SphereGeometry(.18,16,10,0,6.3,0,1.5),M(hel));hh.position.set(0,1.62,0);g.add(hh);}return g;}
+var objs=[];
+function reg(g,d){g.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(g),s=new THREE.Vector3(),c=new THREE.Vector3();b.getSize(s);b.getCenter(c);var h=new THREE.Mesh(new THREE.BoxGeometry(s.x+.3,s.y+.3,s.z+.3),new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c).sub(g.position);g.add(h);d.top=[c.x,b.max.y+.45,c.z];g.userData=d;objs.push(g);return g;}
+/* datos del curso */
+var TY={org:'Organización del trabajo',dem:'Demandas psicológicas y carga mental',aut:'Autonomía y control sobre el trabajo',rel:'Relaciones interpersonales y apoyo social',lid:'Liderazgo y claridad de funciones',con:'Conciliación vida laboral y personal'};
+var TS={org:'Organización',dem:'Demandas',aut:'Autonomía',rel:'Relaciones',lid:'Liderazgo',con:'Conciliación'};
+var LV={B:['Baja','#2e7d32'],M:['Media','#f9a825'],A:['Alta','#e65100'],C:['Crítica','#b71c1c']};
+var CT={elim:'Eliminación',sust:'Sustitución',ing:'Controles técnicos / de ingeniería',adm:'Controles administrativos y organizativos',apo:'Apoyo y protección individual'},CO=['elim','sust','ing','adm','apo'];
+var MAT={Baja:{Leve:'B',Moderada:'B',Alta:'A'},Media:{Leve:'B',Moderada:'M',Alta:'A'},Alta:{Leve:'M',Moderada:'A',Alta:'C'}};
+var LVACT={B:'mantener los controles y hacer seguimiento.',M:'programar medidas preventivas.',A:'implementar medidas en plazos prioritarios.',C:'actuar de inmediato y controlar la exposición.'};
+/* entorno */
+B(30,.2,18,0xb9bfc7,0,-.1,0,null,.9);B(30,5,.3,0xeef1f5,0,2.5,-6.2);B(.3,5,18,0xe6eaef,-15,2.5,0);
+var bn=lbl('CAMPAMENTO Y OPERACIÓN MINERA · EVALUACIÓN PSICOSOCIAL',9,.9,'#fff','#0f2a4a',26);at(bn,0,4.45,-5.93);
+/* cartel: matriz */
+var mxg=G(-11,2.3,-5.93);B(4.2,3,.06,0xffffff,0,0,0,mxg);at(lbl('MATRIZ DE PRIORIZACIÓN',3.8,.35,'#fff','#0f2a4a',34),0,1.2,.04,mxg);
+['Leve','Moderada','Alta'].forEach(function(s,j){at(lbl('Grav. '+s,.95,.22,'#000','#e3f2fd',22),-.45+j*1,.85,.04,mxg);});
+['Alta','Media','Baja'].forEach(function(p,i){at(lbl('Exp. '+p,.9,.22,'#000','#e3f2fd',22),-1.48,.5-i*.5,.04,mxg);['Leve','Moderada','Alta'].forEach(function(s,j){var k=MAT[p][s];at(lbl(LV[k][0],.98,.44,k==='M'?'#000':'#fff',LV[k][1],26),-.45+j,.5-i*.5,.04,mxg);});});
+reg(mxg,{n:'Matriz de priorización de riesgos psicosociales',desc:'Cruza el nivel de exposición (intensidad, frecuencia, duración, trabajadores expuestos) con la gravedad de las consecuencias para obtener la prioridad: Baja, Media, Alta o Crítica. Es orientativa: cada empresa debe definir previamente sus criterios y escalas.',use:'Ubique la fila de exposición y la columna de gravedad; la celda indica la prioridad. Una situación de violencia, acoso o daño grave puede requerir actuación inmediata aunque afecte a pocas personas.',risk:'Asignar niveles arbitrarios, sin metodología definida, distorsiona las prioridades.',acts:function(){return[];}});
+/* cartel: jerarquía */
+var jg=G(-6,2.3,-5.93);B(3.2,3,.06,0xffffff,0,0,0,jg);at(lbl('JERARQUÍA DE CONTROLES',2.9,.35,'#fff','#0f2a4a',30),0,1.2,.04,jg);
+['Eliminación','Sustitución','Técnicos / ingeniería','Administrativos y organizativos','Apoyo individual'].forEach(function(t,i){at(lbl(t,1.1+i*.38,.42,'#fff',['#1b5e20','#388e3c','#1565c0','#f9a825','#c62828'][i],26),0,.7-i*.5,.04,jg);});
+at(lbl('MÁS EFECTIVO ▲   ▼ COMPLEMENTARIO',2.8,.2,'#333','#fff',20),0,-1.35,.04,jg);
+reg(jg,{n:'Jerarquía de controles psicosociales',desc:'Orden de prioridad: 1) eliminación, 2) sustitución, 3) controles técnicos, 4) controles administrativos y organizativos, 5) apoyo y protección individual.',use:'Se elige el control de mayor jerarquía que sea viable. Las medidas individuales (orientación psicológica, bienestar) complementan, pero no sustituyen, los controles organizativos.',risk:'Trasladar la prevención al trabajador (solo charlas sobre manejo del estrés) deja intacta la causa organizacional.',acts:function(){return[];}});
+/* tablero plan de acción */
+var rg=G(7.8,2.4,-5.93);B(6.4,3,.06,0xffffff,0,0,0,rg);at(lbl('IPERC PSICOSOCIAL · PLAN DE ACCIÓN',6,.35,'#fff','#0f2a4a',32),0,1.25,.04,rg);at(lbl('Factor | Grupo | Prioridad | Control',6,.24,'#000','#cfd8dc',22),0,.9,.04,rg);
+var rst=at(lbl('EN ELABORACIÓN',2.6,.26,'#fff','#e65100',26),0,-1.32,.04,rg),rrows=[];
+for(var i=0;i<7;i++){var rw=at(lbl('',6,.3,'#000','#fff',22),0,.6-i*.3,.04,rg);rw.visible=false;rrows.push(rw);}
+/* peligros */
+var HZ=[],wv=[],ore=[],cvs=1.6,fixAlm=false;
+function hzActs(g){var s=S[cur];if(!s)return[];var d=g.userData;if(d.done[s.k])return[];var a=[];
+ if(s.k==='identify')a.push(['Registrar como factor de riesgo identificado','identify']);
+ if(s.k==='classify')for(var t in TY)a.push(['Grupo: '+TY[t],'classify:'+t]);
+ if(s.k==='evaluate')for(var l in LV)a.push(['Prioridad: '+LV[l][0],'evaluate:'+l]);
+ if(s.k==='control')CO.forEach(function(c,i){a.push([(i+1)+'. '+CT[c],'control:'+c]);});return a;}
+function mkH(g,c){c.done={};c.hz=1;c.acts=hzActs;c.desc+='<br><b>Exposición estimada:</b> '+c.P+' · <b>Gravedad:</b> '+c.Sv;c.lvl=MAT[c.P][c.Sv];c.use='Ciclo IPERC psicosocial: 1) identificar el factor, 2) clasificarlo, 3) evaluar y priorizar, 4) determinar el control según la jerarquía.';reg(g,c);HZ.push(g);}
+/* H1 disponibilidad permanente */
+var h1=G(-10.5,0,-2.5);B(2.2,.15,1,0x6d4c41,0,.5,0,h1);[[-1,-.4],[1,-.4],[-1,.4],[1,.4]].forEach(function(p){B(.1,.5,.1,0x4e342e,p[0],.25,p[1],h1);});B(2.1,.15,.9,0x90a4ae,0,.65,0,h1);B(.9,.25,.4,0xe65100,.1,.9,0,h1);var hd=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),M(0xe0b090));at(hd,-.55,.95,0,h1);B(.18,.03,.3,0x111111,.3,1.05,.15,h1);var b1=at(lbl('23:40 · «¡Responda ya el reporte!»',2.4,.4,'#fff','#c62828',28),0,1.7,.3,h1);
+mkH(h1,{n:'Trabajador en su cama del campamento con el celular',desc:'El jefe de operaciones exige responder llamadas y mensajes a cualquier hora, incluso en la noche y en los días de descanso.',risk:'Falta de recuperación, fatiga, estrés y conflicto trabajo-familia; mayor probabilidad de errores en la siguiente jornada.',P:'Alta',Sv:'Moderada',type:'con',clsOk:'Conciliación: la disponibilidad permanente impide desconectarse y compatibilizar trabajo y vida personal.',ctl:'elim',why:'',fx:function(){b1=sw(h1,b1,'DESCONEXIÓN FUERA DE LA JORNADA',"#2e7d32");},row:['Disponibilidad permanente','Conciliación','Alta','Eliminar exigencia fuera de jornada']});
+/* H2 órdenes contradictorias */
+var h2=G(-5.5,0,-2.5);B(1.6,.8,.8,0x78909c,0,.4,0,h2);var tc=person(0x8d6e63,0xf2c200);at(tc,0,0,.8,h2);var l2=[['REPARE YA',-1.7,'#c62828',0x1565c0],['DETENGA TODO',0,'#e65100',0x2e7d32],['OTRA PRIORIDAD',1.7,'#1565c0',0x6a1b9a]].map(function(a){var p=person(a[3],0xffffff);at(p,a[1],0,a[1]===0?-.9:.2,h2);return at(lbl(a[0],1.3,.3,'#fff',a[2],24),a[1],2.1,a[1]===0?-.9:.2,h2);});
+var mon=B(1,.6,.05,0x222222,0,1.3,-.1,h2);mon.visible=false;var ml=at(lbl('COLA ÚNICA DE ÓRDENES',.9,.5,'#fff','#2e7d32',22),0,1.3,-.07,h2);ml.visible=false;
+mkH(h2,{n:'Técnico de mantenimiento con tres supervisores',desc:'El técnico recibe por radio, WhatsApp y de palabra órdenes de tres supervisores distintos, sin un sistema que centralice y priorice las tareas.',risk:'Conflicto de rol, presión, decisiones apresuradas y errores de coordinación.',P:'Media',Sv:'Moderada',type:'lid',clsOk:'Liderazgo y claridad de funciones: instrucciones contradictorias y líneas de autoridad poco claras.',ctl:'ing',why:'Las órdenes de trabajo son necesarias (no se pueden suprimir) ni existe otra forma de repartirlas: falta una herramienta de coordinación.',fx:function(){l2.forEach(function(l){l.visible=false;});mon.visible=ml.visible=true;},row:['Órdenes contradictorias','Liderazgo','Media','Sistema de órdenes de trabajo']});
+/* H3 presión de producción */
+var h3=G(-1.5,2.4,-5.88);B(3.4,1.8,.06,0xffffff,0,0,0,h3);at(lbl('PLAN DE PRODUCCIÓN',3.2,.3,'#fff','#37474f',26),0,.65,.04,h3);for(var i=0;i<5;i++)B(.3,.25+i*.18,.04,0xc62828,-1.1+i*.55,-.3+(.25+i*.18)/2,.05,h3);var l3=at(lbl('META +30 % · 4 OPERADORES MENOS',3.2,.4,'#fff','#c62828',28),0,-.7,.04,h3);
+mkH(h3,{n:'Tablero del plan de producción',desc:'Se exige una meta +30 % con cuatro operadores menos y sin tiempo para mantenimiento. Los supervisores presionan para «cumplir como sea».',risk:'Sobrecarga, estrés y omisión de procedimientos de seguridad para llegar a la meta.',P:'Alta',Sv:'Alta',type:'org',clsOk:'Organización del trabajo: metas desproporcionadas y recursos insuficientes.',ctl:'sust',why:'No se puede eliminar la producción: es la actividad de la empresa. Hay que cambiar la forma de planificarla.',fx:function(){l3=sw(h3,l3,'PLAN REALISTA SEGÚN RECURSOS','#2e7d32');},row:['Presión de producción','Organización','Crítica','Planificación según recursos']});
+/* H4 sobrecarga mental */
+var h4=G(3.5,0,-2.8);B(2,.7,.9,0x8d6e63,0,.35,0,h4);B(.9,.55,.06,0x111111,0,1.15,-.2,h4);var scr=at(lbl('ALARMAS CONTINUAS',.85,.45,'#fff','#c62828',22),0,1.15,-.16,h4),pp=new THREE.Group();for(var i=0;i<5;i++)B(.5,.06,.4,0xfafafa,-.5+i*.03,.73+i*.06,.2,pp);h4.add(pp);var l4=at(lbl('300 REGISTROS MANUALES POR TURNO',1.9,.3,'#000','#ffe0b2',22),0,2,0,h4),alm=at(new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:0xff1111})),.7,1.5,-.2,h4);var w4=person(0x37474f,0xf2c200);at(w4,0,0,.9,h4);w4.rotation.y=Math.PI;
+mkH(h4,{n:'Puesto de control con planillas manuales',desc:'El operador vigila alarmas constantes y transcribe a mano unos 300 registros por turno, con interrupciones frecuentes.',risk:'Sobrecarga y fatiga mental, errores de registro y pérdida de atención.',P:'Alta',Sv:'Leve',type:'dem',clsOk:'Demandas psicológicas y carga mental: atención sostenida, volumen de información e interrupciones.',ctl:'ing',why:'El registro es necesario: no puede eliminarse ni cambiarse por otro igual de manual.',fx:function(){scr=sw(h4,scr,'REGISTRO AUTOMÁTICO','#2e7d32');pp.visible=false;l4=sw(h4,l4,'REGISTRO AUTOMATIZADO','#2e7d32');fixAlm=true;alm.visible=false;},row:['Planillas manuales y alarmas','Demandas','Media','Automatizar el registro']});
+/* H5 ritmo impuesto */
+var h5=G(9.8,0,-1);B(5,.3,.8,0x37474f,0,.7,0,h5);[-2.3,0,2.3].forEach(function(x){B(.12,.55,.5,0x455a64,x,.27,0,h5);});for(var i=0;i<6;i++){var o=B(.35,.3,.35,0x8d6e63,-2.2+i*.8,1,0,h5);ore.push(o);}[-1,1].forEach(function(x){at(person(0xe65100,0xf2c200),x,0,.9,h5);});var l5=at(lbl('RITMO IMPUESTO · SIN PAUSAS',2.6,.32,'#fff','#c62828',26),0,2.1,0,h5);
+mkH(h5,{n:'Faja transportadora de ritmo fijo',desc:'La velocidad de la faja marca el ritmo de los operarios, que no pueden hacer pausas ni opinar sobre cómo organizar el trabajo.',risk:'Estrés sostenido, fatiga y sensación de falta de control sobre la tarea.',P:'Alta',Sv:'Moderada',type:'aut',clsOk:'Autonomía y control: ritmo impuesto y escasa participación en las decisiones del puesto.',ctl:'adm',why:'No es un problema técnico ni puede suprimirse: se resuelve organizando pausas y consultando al personal.',fx:function(){cvs=.5;l5=sw(h5,l5,'PAUSAS PROGRAMADAS · CONSULTA AL PERSONAL','#2e7d32');},row:['Ritmo impuesto sin pausas','Autonomía','Alta','Pausas y participación']});
+/* H6 supervisor intimidatorio */
+var h6=G(-2.5,0,3.5);var sp=person(0xc62828,0xc62828);sp.scale.set(1.1,1.1,1.1);at(sp,0,0,0,h6);[[1.3,.3],[1.9,-.3]].forEach(function(p){var w=person(0x546e7a,0xf2c200);at(w,p[0],0,p[1],h6);w.rotation.x=.25;});var l6=at(lbl('¡USTEDES NO SIRVEN PARA NADA!',2.6,.4,'#fff','#c62828',24),.9,2.3,0,h6);
+mkH(h6,{n:'Jefe de turno gritando a su cuadrilla',desc:'El jefe de turno humilla y grita a los operarios frente al equipo cuando hay errores, y se burla de quienes reportan problemas.',risk:'Miedo a reportar, deterioro del clima laboral, estrés y posible acoso laboral.',P:'Media',Sv:'Alta',type:'lid',clsOk:'Liderazgo: supervisión basada en intimidación y comunicación inadecuada.',ctl:'elim',why:'',fx:function(){l6=sw(h6,l6,'TRATO RESPETUOSO · CORRECCIONES EN PRIVADO','#2e7d32');},row:['Supervisión intimidatoria','Liderazgo','Alta','Suprimir la práctica']});
+/* H7 conflicto puntual */
+var h7=G(4,0,3.5);B(1.1,.6,.5,0x555555,0,.3,0,h7);B(1,.6,.06,0x111111,0,.95,0,h7);[-1,1].forEach(function(x){var p=person(0x558b2f,0xf2c200);at(p,x,0,.8,h7);p.rotation.y=x<0?1.2:-1.2;});var l7=at(lbl('«¡Yo lo puse primero!»',1.9,.32,'#000','#ffe0b2',22),0,1.9,.4,h7);
+mkH(h7,{n:'Discusión por el control del televisor',desc:'Dos operarios discutieron una noche por el control de la TV de la sala común. Es la primera vez; ya se calmaron y ambos siguen trabajando juntos.',risk:'Roces menores; no constituye acoso ni discriminación, pero podría crecer si se repite sin atención.',P:'Baja',Sv:'Leve',type:'rel',clsOk:'Relaciones interpersonales: un conflicto puntual entre compañeros, distinto del acoso o la discriminación.',ctl:'adm',why:'Es un riesgo bajo y puntual: no justifica cambios de fondo ni medidas técnicas.',fx:function(){l7=sw(h7,l7,'ROL DE USO DEL TV ACORDADO','#2e7d32');},row:['Conflicto puntual por la TV','Relaciones','Baja','Protocolo de convivencia']});
+/* controles existentes (no son peligros) */
+var ex=G(13.5,0,-4.5);C(.04,.04,2,0x555555,0,1,0,ex);B(1.5,.9,.05,0x1565c0,0,1.8,0,ex);at(lbl('CANAL DE DENUNCIAS · TOLERANCIA CERO',1.4,.4,'#fff','#1565c0',22),0,1.8,.04,ex);B(.4,.5,.3,0xc62828,0,.35,0,ex);
+reg(ex,{n:'Cartel de política y canal de denuncias',desc:'Política expresa de tolerancia cero frente al hostigamiento y buzón del canal de denuncias, conocidos por todo el personal.',use:'Control administrativo existente: canal accesible y confidencial.',risk:'—',notHz:'La política y el canal de denuncias son un control existente (administrativo), no un factor de riesgo.',acts:function(){var s=S[cur];return s&&s.k==='identify'?[['Registrar como factor de riesgo identificado','identify']]:[];}});
+var ep=G(-12.5,0,5);B(1.6,.7,.9,0x8d6e63,0,.35,0,ep);B(.8,.5,.06,0x111111,0,1.1,-.2,ep);at(lbl('SALA DE DESCANSO · INTERNET PARA LLAMAR A LA FAMILIA',1.9,.4,'#fff','#2e7d32',22),0,2,0,ep);at(lbl('VIDEOLLAMADA',.75,.4,'#fff','#2e7d32',22),0,1.1,-.16,ep);
+reg(ep,{n:'Sala de descanso con internet',desc:'Espacio de descanso con conexión a internet para comunicarse con la familia durante la estadía en el campamento.',use:'Condición favorable de bienestar y apoyo social.',risk:'—',notHz:'Una sala de descanso con comunicación familiar es una condición favorable de bienestar, no un factor de riesgo.',acts:function(){var s=S[cur];return s&&s.k==='identify'?[['Registrar como factor de riesgo identificado','identify']]:[];}});
+/* casos (RR.HH. y plan) */
+var CS=[
+{q:'Una trabajadora denuncia que un jefe de turno le hace comentarios sexuales y buscó contacto físico sin su consentimiento. ¿Cuál es la primera actuación de RR.HH.?',o:[['Pedirle que reúna pruebas antes de iniciar cualquier actuación',0,'La falta de pruebas iniciales no debe impedir recibir la denuncia ni brindar atención.'],['Registrar la denuncia y poner a su disposición atención médica y psicológica (máx. 1 día hábil)',1],['Citar a ambos a una reunión conjunta para que se aclaren',0,'Hay que evitar confrontaciones directas: generan revictimización.']],ok:'Correcto: se registra, se informa de sus derechos y se ofrece atención en 1 día hábil.'},
+{q:'¿Qué medidas de protección corresponden y en qué plazo?',o:[['Trasladar a la trabajadora a otra área, aunque no lo haya pedido',0,'Su cambio solo procede si ella lo solicita; no se traslada la carga a la víctima.'],['Esperar el informe final para decidir cualquier medida',0,'Las medidas se dictan durante el procedimiento, sin esperar a probar la responsabilidad.'],['Dictarlas y ejecutarlas en máx. 3 días hábiles (p. ej., rotar o suspender al presunto hostigador)',1]],ok:'Correcto: medidas en un máximo de 3 días hábiles, razonables y proporcionales.'},
+{q:'¿Quién investiga y en qué plazo?',o:[['El Comité de Intervención (centro con 20 o más trabajadores) investiga y emite informe en 15 días calendario, con descargos del denunciado',1],['El propio jefe denunciado supervisa la investigación',0,'La persona denunciada no debe intervenir en el procedimiento.'],['El Comité de SST investiga en 60 días',0,'No debe confundirse con el Comité de SST, y el plazo es de 15 días calendario.']],ok:'Correcto: investigación reservada, imparcial y célere, con descargos.'},
+{q:'Con el informe en mano, ¿cómo se decide?',o:[['Despedir siempre, sin evaluar la gravedad',0,'La sanción debe ser proporcional y fundamentada en los hechos acreditados.'],['Archivar sin motivación porque no hubo testigos',0,'Incluso el archivo debe estar debidamente fundamentado.'],['Decidir en máx. 10 días calendario con sanción proporcional, y comunicar al MTPE (6 días hábiles)',1]],ok:'Correcto: decisión final en 10 días calendario y comunicación al MTPE.'},
+{q:'Tras la decisión, ¿qué corresponde?',o:[['Informar al personal quién fue la denunciante',0,'Se debe garantizar confidencialidad y evitar represalias.'],['Cerrar el caso y no volver a tratarlo',0,'El seguimiento es obligatorio: un procedimiento por sí solo no elimina el hostigamiento.'],['Verificar que no haya represalias, conservar el registro reservado y corregir condiciones del campamento y la supervisión',1]],ok:'Correcto: la empresa corrige también las condiciones organizacionales que facilitaron los hechos.'}];
+var PS=[
+{q:'¿Quién aprueba el plan de acción, asigna los recursos y supervisa su cumplimiento?',o:[['La Gerencia',1],['Solo los trabajadores afectados',0,'La Gerencia aprueba, asigna recursos y supervisa; el Comité o Supervisor de SST participa en la vigilancia.'],['Únicamente el Comité de SST, sin la Gerencia',0,'Sin la Gerencia no hay recursos ni responsabilidad institucional.']],ok:'Correcto: la Gerencia lidera; RR.HH., SST y jefaturas ejecutan.'},
+{q:'Corregir deficiencias de comunicación y reforzar los canales de reporte es una acción de:',o:[['Largo plazo',0,'El largo plazo es para mejoras estructurales, cambios de instalaciones o reorganización de procesos.'],['Corto plazo',1],['Mediano plazo',0,'El mediano plazo es para cambios en la organización del trabajo y capacitación de supervisores.']],ok:'Correcto: son acciones inmediatas de corto plazo.'},
+{q:'Mejor indicador para la acción «Capacitar a supervisores en liderazgo respetuoso»:',o:[['Se realizó una charla (sí/no)',0,'El indicador debe ser medible y verificable, no solo registrar que se hizo.'],['% de supervisores capacitados',1],['Cantidad de afiches pegados',0,'No mide el cumplimiento de la acción.']],ok:'Correcto: indicador medible y verificable.'},
+{q:'¿Cómo se verifica la eficacia y se mantiene la mejora?',o:[['Revisión periódica con indicadores y evidencias; actualización ante cambios, incidentes o nuevos casos',1],['Revisarlo una sola vez al año, sin evidencias',0,'Sin evidencias ni revisión periódica no se puede comprobar la eficacia.'],['No revisarlo si no hay quejas',0,'La ausencia de quejas no prueba que el riesgo esté controlado.']],ok:'Correcto: seguimiento continuo y mejora continua.'}];
+var rh=G(10.5,0,4.5);B(2,.7,.9,0x8d6e63,0,.35,0,rh);B(.5,.03,.35,0xf9a825,.4,.72,0,rh);B(.5,.03,.35,0xc62828,-.4,.72,0,rh);var rp=person(0xffffff,0);at(rp,0,0,-.8,rh);at(lbl('RR.HH. · COMITÉ DE INTERVENCIÓN',2.2,.35,'#fff','#0f2a4a',24),0,2.1,-.6,rh);
+function extra(arr){return function(){var s=S[cur];if(!s||s.k!==this.ph||cnt>=arr.length)return'';return '<div class="risk q"><b>Paso '+(cnt+1)+'/'+arr.length+':</b> '+arr[cnt].q+'</div>';};}
+function optActs(arr,ph){return function(){var s=S[cur];if(!s||s.k!==ph||cnt>=arr.length)return[];return arr[cnt].o.map(function(o,i){return[o[0],ph+':'+i];});};}
+reg(rh,{n:'Oficina de RR.HH. · Denuncia por hostigamiento sexual',desc:'Aquí llega una denuncia: se aplica la Ley 27942 y su Reglamento (D.S. 014-2019-MIMP). Es un procedimiento específico: no se confunde con el procedimiento disciplinario general ni con un conflicto interpersonal.',use:'Plazos en el sector privado: atención 1 día hábil; medidas 3 días hábiles; investigación 15 días calendario; decisión 10 días calendario.',risk:'Demorar o mal conducir el caso expone a la persona afectada a revictimización y a la empresa a responsabilidad.',ph:'case',acts:optActs(CS,'case'),extra:extra(CS)});
+var pb=G(0,0,0);pb.visible=false;scene.remove(pb);
+reg(rg,{n:'Tablero del plan de acción',desc:'Documento donde se registran los factores, su prioridad y los controles, con responsables, plazos, indicadores y evidencias. Es el producto práctico obligatorio del curso.',use:'Con el diagnóstico priorizado, la Gerencia aprueba el plan, asigna responsables y recursos, define plazos y establece cómo se verificará.',risk:'Un plan solo con capacitaciones o actividades recreativas, sin intervenir las causas organizacionales, no se considera suficiente.',ph:'plan',acts:optActs(PS,'plan'),extra:extra(PS)});
+function setBadge(g,t,col){var d=g.userData;if(d.bd)scene.remove(d.bd);var w=Math.max(.5,t.length*.11+.3),b=lbl(t,w,.32,col==='#f9a825'?'#000':'#fff',col,28);b.position.set(d.top[0],d.top[1],d.top[2]);scene.add(b);d.bd=b;}
+/* animación y estado */
+var tws=[];function tw(o,p,x,y,z,ms){tws.push({o:o,p:p,a:o[p].clone(),b:new THREE.Vector3(x,y,z),t:0,d:ms||900});}
+var cur=0,cnt=0,tot=0,errs=0,sel=null,hov=null,flash=null,T0=Date.now();
+var S=[
+{k:'identify',n:7,t:'1 · IDENTIFICAR los 7 factores de riesgo psicosocial del campamento',ok:'Los 7 factores de riesgo psicosocial fueron identificados.'},
+{k:'classify',n:7,t:'2 · CLASIFICAR cada factor en uno de los 6 grupos',ok:'Todos los factores fueron clasificados.'},
+{k:'evaluate',n:7,t:'3 · EVALUAR y PRIORIZAR cada riesgo (exposición × gravedad)',ok:'Todos los riesgos fueron priorizados.'},
+{k:'control',n:7,t:'4 · DETERMINAR el control según la jerarquía e integrarlo al IPERC',ok:'Todos los riesgos cuentan con su control y están registrados en el IPERC.'},
+{k:'case',n:5,t:'5 · ATENDER una denuncia de hostigamiento sexual en RR.HH. (Ley 27942)',ok:'El caso fue atendido cumpliendo protección, plazos y seguimiento.'},
+{k:'plan',n:4,t:'6 · ELABORAR el Plan de Acción en el tablero',ok:'Plan de acción aprobado, con responsables, plazos, indicadores y revisión periódica.'}],TOT=7*4+5+4;
+var $=function(i){return document.getElementById(i);};
+function toast(m,c,ms){var t=$('toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none';},ms||4500);}
+function ui(){var h='';S.forEach(function(s,i){h+='<li class="'+(i<cur?'ok':i==cur?'on':'')+'">'+s.t+(i==cur?' ('+cnt+'/'+s.n+')':'')+'</li>';});$('sl').innerHTML=h;var p=Math.round(Math.min(100,tot/TOT*100));$('pgb').style.width=p+'%';$('pgt').textContent='Progreso '+p+' % · Errores: '+errs;$('task').textContent=cur<S.length?S[cur].t+' ('+cnt+'/'+S[cur].n+')':'Práctica completada';}
+function em(g){var hx=flash&&flash.g===g?flash.c:g===sel?0x1a3a7a:g===hov?0x2a6ad0:0;g.traverse(function(m){if(m.isMesh&&m.material.emissive)m.material.emissive.setHex(hx);});}
+function fl3(g,c){flash={g:g,c:c};em(g);setTimeout(function(){flash=null;em(g);},700);}
+function showInfo(g){var d=g.userData,a=d.acts(g);var h='<h2>'+d.n+'</h2><h4>Descripción</h4>'+d.desc+'<h4>Uso correcto</h4>'+d.use+'<div class="risk"><b>⚠ Riesgos y seguridad:</b> '+d.risk+'</div>';if(d.extra)h+=d.extra();if(d.hz&&d.done.classify)h+='<p><b>Grupo registrado:</b> '+TY[d.type]+'</p>';if(d.hz&&d.done.evaluate)h+='<p><b>Prioridad:</b> '+LV[d.lvl][0]+'</p>';a.forEach(function(x,i){h+='<button class="act" data-i="'+i+'">▶ '+x[0]+'</button>';});if(!a.length)h+='<p style="color:#7a8794;margin-top:12px">Sin acciones disponibles en esta fase.</p>';$('ib').innerHTML=h;var bs=$('ib').querySelectorAll('.act');for(var i=0;i<bs.length;i++)(function(b){b.onclick=function(){act(a[+b.dataset.i][1],g);};})(bs[i]);}
+function select(g){var o=sel;sel=g;if(o)em(o);if(g){em(g);showInfo(g);}}
+function adv(){cur++;cnt=0;ui();if(cur>=S.length){finish();return;}if(sel)showInfo(sel);}
+function err(m,g){errs++;fl3(g,0xc62828);toast('✖ '+m,'bad',7000);ui();showInfo(g);}
+function good(){cnt++;tot++;}
+function act(key,g){
+ if(cur>=S.length)return;var s=S[cur],p=key.split(':'),k=p[0],v=p[1],d=g.userData;
+ if(k!==s.k){err('Esta acción no corresponde a la fase actual: '+s.t+'.',g);return;}
+ if(k==='identify'){if(!d.hz){err(d.notHz||'Esto no es un factor de riesgo.',g);return;}if(d.done.identify)return;d.done.identify=true;setBadge(g,'¡FACTOR DE RIESGO!','#c62828');fl3(g,0x2e7d32);good();toast('✔ Factor identificado: '+d.n+' ('+cnt+'/'+s.n+').','ok',2800);}
+ if(k==='classify'){if(v!==d.type){err('Clasificación incorrecta. Piense: ¿se trata de la organización del trabajo, de exigencias mentales, de la autonomía, de las relaciones, del liderazgo o de la conciliación con la vida personal?',g);return;}d.done.classify=true;setBadge(g,TS[v].toUpperCase(),'#1565c0');fl3(g,0x2e7d32);good();toast('✔ '+d.clsOk+' ('+cnt+'/'+s.n+')','ok',4200);}
+ if(k==='evaluate'){if(v!==d.lvl){err('Prioridad incorrecta. Con exposición '+d.P+' y gravedad '+d.Sv+', revise la celda correspondiente de la matriz.',g);return;}d.done.evaluate=true;setBadge(g,LV[v][0].toUpperCase(),LV[v][1]);fl3(g,0x2e7d32);good();toast('✔ Prioridad '+LV[v][0]+': '+LVACT[v]+' ('+cnt+'/'+s.n+')','ok',5200);}
+ if(k==='control'){if(v!==d.ctl){var iv=CO.indexOf(v),ic=CO.indexOf(d.ctl);err(iv<ic?'No es viable en este caso: '+d.why+' Pruebe con el siguiente nivel de la jerarquía.':'Existe un control de mayor jerarquía aplicable. '+(v==='apo'?'El apoyo individual complementa, pero no sustituye, la corrección de las condiciones organizacionales.':'Aplique la jerarquía en orden: eliminación, sustitución, técnicos, administrativos y apoyo individual.'),g);return;}d.done.control=true;d.fx();setBadge(g,'CONTROLADO','#2e7d32');var i=HZ.indexOf(g),rw=d.row;rrows[i].material.map=lbl(rw[0]+' | '+rw[1]+' | '+rw[2]+' | '+rw[3],6,.3,'#000','#fff',20).material.map;rrows[i].visible=true;fl3(g,0x2e7d32);good();toast('✔ '+CT[v]+' es el control de mayor jerarquía viable. ('+cnt+'/'+s.n+')','ok',4500);}
+ if(k==='case'||k==='plan'){var st=(k==='case'?CS:PS)[cnt],o=st.o[+v];if(!o[1]){err(o[2],g);return;}fl3(g,0x2e7d32);good();toast('✔ '+st.ok+' ('+cnt+'/'+s.n+')','ok',5200);if(k==='plan'&&cnt>=s.n)rst=sw(rg,rst,'PLAN APROBADO Y EN SEGUIMIENTO','#2e7d32');}
+ ui();if(cnt>=s.n){toast('✔ '+s.ok,'ok',5200);adv();}else showInfo(g);}
+function finish(){var sec=Math.round((Date.now()-T0)/1000);$('eb').innerHTML='<h2 style="margin-top:0;color:#0f2a4a">✅ Práctica completada</h2><p>Diagnosticó el campamento (7 factores), los clasificó y priorizó, definió controles según la jerarquía, atendió una denuncia de hostigamiento sexual cumpliendo los plazos de la Ley 27942 y elaboró un plan de acción con responsables, plazos e indicadores.</p><p><b>Errores:</b> '+errs+'<br><b>Tiempo:</b> '+Math.floor(sec/60)+' min '+sec%60+' s</p><p>'+(errs===0?'Excelente: ejecutó la secuencia sin errores.':'Revise las fases donde se equivocó y repita la práctica.')+'</p><button class="act" id="e1">Reiniciar simulación</button><button class="act" id="e2" style="background:#607d8b">Seguir explorando</button>';$('end').style.display='flex';$('e1').onclick=reset;$('e2').onclick=function(){$('end').style.display='none';};}
+function reset(){location.reload();}
+/* entrada */
+var rcs=new THREE.Raycaster(),mo=new THREE.Vector2(),dn=null,el2=renderer.domElement;
+function pick(e){var r=el2.getBoundingClientRect();mo.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rcs.setFromCamera(mo,camera);var ms=[];objs.forEach(function(g){g.traverse(function(m){if(m.isMesh&&m.visible){m.userData.own=g;ms.push(m);}});});var h=rcs.intersectObjects(ms,false);return h.length?h[0].object.userData.own:null;}
+el2.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};});
+el2.addEventListener('pointermove',function(e){if(e.buttons)return;var g=pick(e);if(g!==hov){var o=hov;hov=g;if(o)em(o);if(g)em(g);el2.style.cursor=g?'pointer':'default';}});
+el2.addEventListener('pointerup',function(e){if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<5&&e.button===0){var g=pick(e);if(g)select(g);}dn=null;});
+el2.addEventListener('dblclick',function(e){var g=pick(e);if(g){var b=new THREE.Box3().setFromObject(g),c=new THREE.Vector3();b.getCenter(c);tw(ctl,'target',c.x,c.y,c.z,700);}});
+window.addEventListener('keydown',function(e){if(e.key==='r'||e.key==='R')camReset();if(e.key==='Escape'){select(null);$('ib').innerHTML='<p>Seleccione un objeto de la escena.</p>';}});
+function camReset(){tw(camera,'position',HOME.x,HOME.y,HOME.z,800);tw(ctl,'target',HT.x,HT.y,HT.z,800);}
+$('rc').onclick=camReset;$('rs').onclick=reset;
+function resize(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+var clk=new THREE.Clock(),tmin=new THREE.Vector3(-16,0,-7),tmax=new THREE.Vector3(16,3,10);
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05),tm=clk.elapsedTime;
+ for(var i=tws.length-1;i>=0;i--){var w=tws[i];w.t+=dt*1000;var k=Math.min(1,w.t/w.d),e=k*k*(3-2*k);w.o[w.p].lerpVectors(w.a,w.b,e);if(k>=1)tws.splice(i,1);}
+ ore.forEach(function(o){o.position.x+=dt*cvs;if(o.position.x>2.3)o.position.x=-2.3;});
+ if(!fixAlm)alm.visible=Math.floor(tm*3)%2===0;
+ ctl.target.clamp(tmin,tmax);ctl.update();renderer.render(scene,camera);}
+resize();ui();loop();
+})();
+</script></body></html>
